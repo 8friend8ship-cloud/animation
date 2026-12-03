@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const ts=require('typescript');
+const {webcrypto}=require('node:crypto');
+const registry=require('../config/animation-style-unified-registry-v2.json');
+const code=ts.transpileModule(fs.readFileSync('bridge/sceneStylePlan.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
+const exportsObj={};
+const fixtureBitmap=async()=>({width:16,height:9,close(){}});
+vm.runInNewContext(code,{exports:exportsObj,require:()=>registry,crypto:webcrypto,TextEncoder,Uint8Array,atob,Blob,createImageBitmap:fixtureBitmap});
+const p=exportsObj;
+const checks=[];
+async function check(name,fn){await fn();checks.push(name);}
+(async()=>{
+ const rows=[{title:'공간',prompt:'거실',styleId:'INTERIOR_WALKTHROUGH',durationMs:1200},{title:'설명',prompt:'단면',styleId:'DIAGRAM',durationMs:3800}];
+ await check('49 unique registry IDs',()=>{assert.equal(p.styleIds.length,49);assert.equal(new Set(p.styleIds).size,49)});
+ await check('two distinct styles and nonuniform durations',()=>{let a=p.normalizeScenePlan(rows,2,5000);assert.equal(a[0].styleId,'INTERIOR_WALKTHROUGH');assert.equal(a[1].styleId,'DIAGRAM');assert.equal(a[0].durationMs,1200);assert.equal(a[1].durationMs,3800)});
+ await check('bounded duration reconciliation',()=>{let a=p.normalizeScenePlan(rows,2,5100);assert.equal(a[0].durationMs+a[1].durationMs,5100);assert.ok(a[0].durationMs<a[1].durationMs)});
+ await check('unknown style rejected',()=>assert.throws(()=>p.normalizeScenePlan([{...rows[0],styleId:'UNKNOWN'},rows[1]],2)));
+ await check('empty prompt rejected',()=>assert.throws(()=>p.normalizeScenePlan([{...rows[0],prompt:' '},rows[1]],2)));
+ await check('bad scene count rejected',()=>assert.throws(()=>p.normalizeScenePlan(rows,3)));
+ await check('negative duration rejected',()=>assert.throws(()=>p.normalizeScenePlan([{...rows[0],durationMs:-1},rows[1]],2)));
+ await check('audio mismatch rejected',()=>assert.throws(()=>p.normalizeScenePlan(rows,2,20000)));
+ const fp=await p.sceneFingerprint(rows[0],0,'16:9');
+ await check('scene fingerprint changes with style',async()=>assert.notEqual(fp,await p.sceneFingerprint({...rows[0],styleId:'DIAGRAM'},0,'16:9')));
+ await check('scene fingerprint changes with ratio',async()=>assert.notEqual(fp,await p.sceneFingerprint(rows[0],0,'9:16')));
+ const bytes=new Uint8Array([1,2,3]);const sha256=await p.sha256Bytes(bytes.buffer);
+ const result={schema:'P14_USER_IMAGE_RESULT_V1',sceneFingerprint:fp,source:'USER_SELECTED_LOCAL_FILE',sha256,dataUrl:'data:image/png;base64,AQID'};
+ await check('fixture payload SHA acceptance (bitmap mocked)',async()=>assert.equal(await p.readBridgeImage(result,fp),result.dataUrl));
+ await check('wrong scene rejected',async()=>assert.rejects(()=>p.readBridgeImage(result,'other')));
+ await check('tampered bytes rejected',async()=>assert.rejects(()=>p.readBridgeImage({...result,dataUrl:'data:image/png;base64,AQIE'},fp)));
+ await check('unapproved source rejected',async()=>assert.rejects(()=>p.readBridgeImage({...result,source:'WEB_SCRAPE'},fp)));
+ await check('SVG denied',async()=>assert.rejects(()=>p.readBridgeImage({...result,dataUrl:'data:image/svg+xml;base64,AQID'},fp)));
+ await check('extension has no host or content-script permissions',()=>{const m=JSON.parse(fs.readFileSync('extensions/p14-user-image-bridge/manifest.json','utf8'));assert.equal(m.manifest_version,3);assert.ok(!m.host_permissions&&!m.permissions&&!m.content_scripts);new vm.Script(fs.readFileSync('extensions/p14-user-image-bridge/popup.js','utf8'))});
+ console.log('P14 fixture '+checks.length+'/'+checks.length+' PASS\n'+checks.join('\n'));
+})().catch(e=>{console.error(e);process.exitCode=1;});
