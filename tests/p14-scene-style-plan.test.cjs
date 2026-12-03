@@ -32,5 +32,22 @@ async function check(name,fn){await fn();checks.push(name);}
  await check('unapproved source rejected',async()=>assert.rejects(()=>p.readBridgeImage({...result,source:'WEB_SCRAPE'},fp)));
  await check('SVG denied',async()=>assert.rejects(()=>p.readBridgeImage({...result,dataUrl:'data:image/svg+xml;base64,AQID'},fp)));
  await check('extension has no host or content-script permissions',()=>{const m=JSON.parse(fs.readFileSync('extensions/p14-user-image-bridge/manifest.json','utf8'));assert.equal(m.manifest_version,3);assert.ok(!m.host_permissions&&!m.permissions&&!m.content_scripts);new vm.Script(fs.readFileSync('extensions/p14-user-image-bridge/popup.js','utf8'))});
+
+ const three=[{...rows[0],durationMs:3000},{...rows[1],durationMs:7000},{title:'완료',prompt:'완성된 방',styleId:'WATERCOLOR',durationMs:5000}];
+ const shot={sceneData:three,frames:[null,null,null],aspectRatio:'16:9'};
+ const jobs=await p.createImageJobs(shot,id=>id);
+ const pending=new Map(jobs.map(j=>[j.jobId,j]));
+ const makeResult=j=>({...result,schema:'P14_USER_IMAGE_RESULT_V2',jobId:j.jobId,sceneIndex:j.sceneIndex,sceneFingerprint:j.sceneFingerprint});
+ const results=jobs.map(makeResult);
+ await check('15 second three scene plan',()=>assert.equal(p.normalizeScenePlan(three,3,15000).reduce((a,r)=>a+r.durationMs,0),15000));
+ await check('three unique pending IDs',()=>{assert.equal(jobs.length,3);assert.equal(new Set(jobs.map(j=>j.jobId)).size,3);});
+ await check('reverse result order preserves exact scenes',async()=>{let x=await p.resolveImageResults([...results].reverse(),pending,shot);assert.equal(x.map(r=>r.index).join(','),'2,1,0');});
+ await check('old export nonce rejected',async()=>{let x=await p.createImageJobs(shot,id=>id);await assert.rejects(()=>p.resolveImageResults(results,new Map(x.map(j=>[j.jobId,j])),shot));});
+ await check('duplicate result rejected',async()=>assert.rejects(()=>p.resolveImageResults([results[0],results[0]],pending,shot)));
+ await check('occupied scene rejected',async()=>assert.rejects(()=>p.resolveImageResults(results,pending,{...shot,frames:[null,'existing',null]})));
+ await check('edited scene rejected',async()=>assert.rejects(()=>p.resolveImageResults(results,pending,{...shot,sceneData:[{...three[0],prompt:'changed'},...three.slice(1)]})));
+ await check('wrong scene index rejected',async()=>assert.rejects(()=>p.resolveImageResults([{...results[0],sceneIndex:1}],pending,shot)));
+ await check('completed frame skipped on issue',async()=>{let j=await p.createImageJobs({...shot,frames:[null,'existing',null]},id=>id);assert.equal(j.map(r=>r.sceneIndex).join(','),'0,2');});
+ await check('bad last receipt does not mutate snapshot or pending',async()=>{await assert.rejects(()=>p.resolveImageResults([results[0],{...results[2],sha256:'0'.repeat(64)}],pending,shot));assert.equal(shot.frames.filter(v=>v===null).length,3);assert.equal(pending.size,3);});
  console.log('P14 fixture '+checks.length+'/'+checks.length+' PASS\n'+checks.join('\n'));
 })().catch(e=>{console.error(e);process.exitCode=1;});
