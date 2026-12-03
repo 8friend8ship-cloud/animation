@@ -267,6 +267,12 @@ type SynopsisScene = { title: string; prompt: string; styleId?: string; duration
 type ViewMode = 'timeline' | 'editor';
 type GenerationConfig = { type: 'audio' | 'script'; data: any };
 
+type Mp4Resolution = 540 | 720 | 1080;
+const mp4Dimensions = (aspect: AspectRatio, shortEdge: Mp4Resolution) => {
+  const longEdge = Math.round(shortEdge * 16 / 9);
+  return aspect === '16:9' ? {width: longEdge, height: shortEdge} : {width: shortEdge, height: longEdge};
+};
+
 const ASPECT_RATIOS = {
   '16:9': {width: 960, height: 540},
   '9:16': {width: 540, height: 960},
@@ -418,6 +424,7 @@ export default function Home() {
   const [audioHydrated,setAudioHydrated]=useState(false);
   const [isGeneratingNarration, setIsGeneratingNarration] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [mp4Resolution, setMp4Resolution] = useState<Mp4Resolution>(540);
   
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingWebM, setIsExportingWebM] = useState(false);
@@ -1426,22 +1433,22 @@ export default function Home() {
     const allFrames = frames.flat().filter((f): f is string => f !== null);
     if (allFrames.length === 0) return;
     setIsExportingMp4(true);
+    const output = mp4Dimensions(aspectRatio, mp4Resolution);
+    const outputKbps = mp4Resolution === 1080 ? 8000 : mp4Resolution === 720 ? 6000 : 4000;
     
     try {
       if (!audioInfo) {
         // Fallback to fast offline silent MP4 generation using h264-mp4-encoder if there is no audio loaded
         const encoder = await createBrowserH264MP4Encoder();
-        
-        let videoWidth = currentCanvasDimensions.width;
-        let videoHeight = currentCanvasDimensions.height;
-        if (videoWidth % 2 !== 0) videoWidth += 1;
-        if (videoHeight % 2 !== 0) videoHeight += 1;
+        try {
+        const videoWidth = output.width;
+        const videoHeight = output.height;
         
         const targetFps = fps || 10;
         encoder.width = videoWidth;
         encoder.height = videoHeight;
         encoder.frameRate = targetFps;
-        encoder.kbps = 4000;
+        encoder.kbps = outputKbps;
         encoder.initialize();
         
         const canvas = document.createElement('canvas');
@@ -1483,11 +1490,11 @@ export default function Home() {
         const blob = new Blob([uint8Array], { type: 'video/mp4' });
         
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(blob);
+        a.href = url;
         a.download = 'animation.mp4';
-        a.click();
-        
-        encoder.delete();
+        try { a.click(); } finally { setTimeout(() => URL.revokeObjectURL(url), 30000); }
+        } finally { encoder.delete(); }
         setIsExportingMp4(false);
         setShowExportModal(false);
         return;
@@ -1497,7 +1504,7 @@ export default function Home() {
       if(frames.some(f=>!f||(Array.isArray(f)&&!f.length)))throw Error('음성 영상은 모든 장면 이미지가 필요합니다');
       const totalMs=frames.reduce((n,_,i)=>n+(frameDurations[i]||1000),0);
       if(Math.abs(totalMs-audioInfo.duration*1000)>250)throw Error('장면 총길이와 음성 길이가 다릅니다 (250ms 이내로 맞추세요)');
-      const canvas=document.createElement('canvas');canvas.width=currentCanvasDimensions.width;canvas.height=currentCanvasDimensions.height;
+      const canvas=document.createElement('canvas');canvas.width=output.width;canvas.height=output.height;
       const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas 2D context not available');
       const audioCtx=new AudioContext();
       let stream:MediaStream|undefined,combined:MediaStream|undefined,source:AudioBufferSourceNode|undefined,recorder:MediaRecorder|undefined;
@@ -1516,7 +1523,7 @@ export default function Home() {
         combined=new MediaStream([...stream.getVideoTracks(),track]);
         const mimeType=['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
         if(!mimeType)throw Error('지원되는 영상·음성 컨테이너 없음');
-        recorder=new MediaRecorder(combined,{mimeType});
+        recorder=new MediaRecorder(combined,{mimeType,...(mp4Resolution===540?{}:{videoBitsPerSecond:outputKbps*1000})});
         const chunks:Blob[]=[];
         const done=new Promise<Blob>((resolve,reject)=>{
           recorder!.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
@@ -2012,6 +2019,13 @@ export default function Home() {
           >
             {isExportingWebM ? <LoaderCircle className="w-4 h-4 animate-spin"/> : <Download className="w-4 h-4"/>} WebM 동영상 다운로드
           </button>
+          <label className="block text-sm font-bold text-slate-700">
+            MP4 출력 해상도
+            <select data-p14-mp4-resolution="true" aria-label="MP4 출력 해상도" value={mp4Resolution} disabled={isExportingMp4} onChange={e=>{const n=Number(e.target.value);if(n===540||n===720||n===1080)setMp4Resolution(n);}} className="block mt-1 w-full border border-slate-300 rounded-lg p-2 disabled:opacity-50">
+              {([540,720,1080] as const).map(n=>{const d=mp4Dimensions(aspectRatio,n);return <option key={n} value={n}>{n}p · {d.width}×{d.height}{n===540?' (기본)':''}</option>;})}
+            </select>
+            <span className="block mt-1 text-xs font-normal text-slate-500">원본보다 큰 해상도는 확대 출력이며, 고해상도는 처리 시간과 메모리 사용량이 증가합니다. 음성 포함 출력은 브라우저에 따라 WebM으로 저장될 수 있습니다.</span>
+          </label>
           <button 
             onClick={handleExportMp4}
             disabled={isExportingMp4}
