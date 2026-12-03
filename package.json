@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit && node tests/p14-scene-style-plan.test.cjs"
+    "lint": "tsc --noEmit && node tests/p14-scene-style-plan.test.cjs && node -e \"if(process.env.CI==='true') require('node:child_process').execFileSync(process.execPath,['--experimental-websocket','tests/p14-real-chromium.test.cjs'],{stdio:'inherit'})\"",
+    "test:bridge:browser": "node --experimental-websocket tests/p14-real-chromium.test.cjs"
   },
   "dependencies": {
     "@google/genai": "^1.50.1",
