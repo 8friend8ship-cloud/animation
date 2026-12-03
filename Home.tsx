@@ -646,6 +646,7 @@ export default function Home() {
   };
 
   const handleScenePromptChange = (idx: number, newPrompt: string) => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     setSceneData(prev => {
       const next = [...prev];
       while (next.length <= idx) {
@@ -657,6 +658,7 @@ export default function Home() {
   };
 
   const handleSceneTitleChange = (idx: number, newTitle: string) => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     setSceneData(prev => {
       const next = [...prev];
       while (next.length <= idx) {
@@ -998,6 +1000,7 @@ export default function Home() {
   };
 
   const handleAspectRatioChange = (newRatio: AspectRatio) => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     if (newRatio === aspectRatio) return;
     if (frames.some(f => f !== null)) {
       setTargetAspectRatio(newRatio);
@@ -1022,6 +1025,7 @@ export default function Home() {
   };
 
   const addFrame = () => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     setFrames(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, null); return next; });
     setSceneData(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, {title: '', prompt: ''}); return next; });
     setFrameDurations(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, 1000); return next; });
@@ -1029,6 +1033,7 @@ export default function Home() {
   };
 
   const deleteFrame = (idx: number) => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     if (frames.length <= 1) return;
     setFrames(prev => prev.filter((_, i) => i !== idx));
     setSceneData(prev => prev.filter((_, i) => i !== idx));
@@ -1037,6 +1042,7 @@ export default function Home() {
   };
 
   const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -1053,6 +1059,7 @@ export default function Home() {
   };
   
   const handleAudioUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     const file = e.target.files?.[0];
     if (!file) return;
     setIsTranscribing(true);
@@ -1155,7 +1162,8 @@ export default function Home() {
   };
   
   const handleConfirmGeneration = async (settings: { sceneCount: number; generateImages?: boolean }) => {
-    if (!generationConfig) return;
+    if (!generationConfig || batchLock.current || isLoading || isGeneratingSynopsis) return;
+    if (frames.some(f=>f!==null) && !window.confirm('새 장면 계획으로 현재 프레임을 교체하시겠습니까? 기존 결과를 먼저 저장하세요.')) return;
     setIsGeneratingSynopsis(true);
     setShowGenerationSettingsModal(false);
     try {
@@ -1584,6 +1592,8 @@ export default function Home() {
   const closeErrorModal = () => setShowErrorModal(false);
 
   const handleSelectStyle = (style: {id:string;name:string;prompt:string}) => {
+    if (batchLock.current || isLoading || isGeneratingSynopsis) return;
+    if (frames[currentFrameIndex]!==null) { setErrorMessage('기존 이미지가 있는 장면은 스타일을 변경하기 전에 별도로 백업하고 비워주세요.'); setShowErrorModal(true); return; }
     setSelectedStyle(style.prompt);
     setSceneData(prev=>prev.map((row,i)=>i===currentFrameIndex?{...row,styleId:style.id}:row));
   };
@@ -1591,7 +1601,7 @@ export default function Home() {
   const exportImageJob = async () => {
     try {
       const i=currentFrameIndex, scene=sceneData[i];
-      if(!scene?.prompt?.trim()||frames[i]!==null) throw Error('빈 장면과 프롬프트를 먼저 선택하세요');
+      if(!scene?.prompt?.trim()||!scene.styleId||!styleById.has(scene.styleId)||frames[i]!==null) throw Error('빈 장면과 프롬프트를 먼저 선택하세요');
       const fingerprint=await sceneFingerprint(scene,i,aspectRatio);
       const job={schema:'P14_USER_IMAGE_JOB_V1',sceneFingerprint:fingerprint,sceneIndex:i,aspectRatio,prompt:scene.prompt+'\nStyle: '+stylePromptFor(scene.styleId,selectedStyle),styleId:scene.styleId??null,status:'USER_ACTION_REQUIRED'};
       const url=URL.createObjectURL(new Blob([JSON.stringify(job,null,2)],{type:'application/json'}));
@@ -1602,7 +1612,7 @@ export default function Home() {
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
     try{
       const i=currentFrameIndex, scene=sceneData[i];
-      if(batchLock.current||isLoading||!scene||frames[i]!==null||file.size>30_000_000)throw Error('빈 장면 선택 또는 파일 용량 확인');
+      if(batchLock.current||isLoading||isGeneratingSynopsis||!scene?.styleId||frames[i]!==null||file.size>30_000_000)throw Error('빈 장면 선택 또는 파일 용량 확인');
       const fp=await sceneFingerprint(scene,i,aspectRatio);
       const image=await readBridgeImage(JSON.parse(await file.text()),fp);
       const now=latestScene.current;
@@ -1679,7 +1689,7 @@ export default function Home() {
               </div>
           </div>
           {sceneData.length > 0 && frames.some(f => f === null) && (
-              <button onClick={()=>handleGenerateAllScenes()} disabled={isLoading||isGeneratingSynopsis} className="w-full mb-2 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:bg-slate-400 flex-shrink-0">
+              <button onClick={()=>{if(window.confirm('기존 Gemini 이미지 API의 현재 한도와 비용을 확인했습니까?'))void handleGenerateAllScenes();}} disabled={isLoading||isGeneratingSynopsis} className="w-full mb-2 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:bg-slate-400 flex-shrink-0">
                   {isLoading ? <><LoaderCircle className="w-4 h-4 animate-spin"/> 생성 중...</> : <><Clapperboard className="w-4 h-4"/> 모든 장면 생성</>}
               </button>
           )}
