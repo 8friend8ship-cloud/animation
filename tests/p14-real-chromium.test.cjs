@@ -118,6 +118,8 @@ async function main(){
   console.log('P14 UI PASS: popup writes 3 real result files, actual app imports exact scenes in mixed order');
   await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
   await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(0)")'),'completed frames restored');
+  await until(()=>evalJS('!!document.querySelector("button:has(svg.lucide-settings-2)")'),'settings toggle');
+  await click('button:has(svg.lucide-settings-2)');
   await ready('콘텐츠 내보내기');await evalJS(button('콘텐츠 내보내기')+'.click()');
   await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()');
   const mp4=await getDownload('animation','.mp4');
