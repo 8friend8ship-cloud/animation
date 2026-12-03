@@ -144,6 +144,37 @@ async function main(){
   await until(()=>evalJS('document.body.textContent.includes("장면 변경 또는 기존 프레임 보호")'),'duplicate protected');
   console.log('P14 UI PASS: reload retains images and duplicate result rejected');
   console.log('P14 APP + POPUP UI 5/5 PASS (local page, not installed Chrome extension; no provider call)');
+  // Generated test signal only; not a persona or speech recording.
+  const rate=16000,samples=rate*15,wav=Buffer.alloc(44+samples*2);
+  wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
+  for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(9000*Math.sin(2*Math.PI*(i<rate*3?440:i<rate*10?660:880)*i/rate)),44+2*i);
+  const audioFile=path.join(root,'p14-test-tone.wav');fs.writeFileSync(audioFile,wav);
+  await navigate(origin+'/');await ready('로컬 음성 연결');
+  await setFiles('input[type="file"][accept="audio/*"]',[audioFile]);
+  await until(()=>evalJS('document.body.textContent.includes("p14-test-tone.wav (15.00초)")'),'local audio attached');
+  assert.ok(await evalJS('!document.body.textContent.includes("음성 변환 실패")'));
+  await sleep(350);await navigate(origin+'/');await ready('로컬 음성 연결');
+  await until(()=>evalJS('document.body.textContent.includes("p14-test-tone.wav (15.00초)")'),'local audio restored');
+  console.log('P14 AUDIO PASS: local WAV attachment and reload, no transcription request');
+  await until(()=>evalJS('!!document.querySelector("button:has(svg.lucide-settings-2)")'),'audio export settings');
+  await click('button:has(svg.lucide-settings-2)');
+  await ready('콘텐츠 내보내기');await evalJS(button('콘텐츠 내보내기')+'.click()');
+  fs.unlinkSync(mp4);
+  await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()');
+  const audioVideo=await until(()=>{const x=fs.readdirSync(dl).find(x=>/^animation.*\.(mp4|webm)$/.test(x));return x?path.join(dl,x):null;},'audio video download');
+  const probe=spawnSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',audioVideo],{encoding:'utf8',timeout:20000});
+  assert.equal(probe.status,0,probe.stderr||String(probe.error));
+  const meta=JSON.parse(probe.stdout);const audio=meta.streams.find(s=>s.codec_type==='audio'),video=meta.streams.find(s=>s.codec_type==='video');
+  assert.ok(audio&&video,JSON.stringify(meta));assert.equal(video.width,960);assert.equal(video.height,540);
+  const duration=Number(meta.format.duration);assert.ok(Math.abs(duration-15)<0.5,JSON.stringify(meta.format));
+  const decoded=spawnSync('ffmpeg',['-v','error','-i',audioVideo,'-map','0:a:0','-ac','1','-ar','16000','-f','s16le','-'],{timeout:20000,maxBuffer:2000000});
+  assert.equal(decoded.status,0,decoded.stderr?.toString());const pcm=decoded.stdout;assert.ok(pcm.length>=rate*2*14);
+  const powers=[];
+  for(const seconds of [1,5,12]){let total=0;for(let i=seconds*rate;i<(seconds+1)*rate;i++){const val=pcm.readInt16LE(i*2);total+=val*val;}powers.push(Math.sqrt(total/rate));}
+  assert.ok(powers.every(x=>x>1000),JSON.stringify(powers));
+  console.log('P14 AUDIO PASS: real A/V container, duration, non-silent 3 sample regions '+JSON.stringify({file:path.basename(audioVideo),duration,video:video.codec_name,audio:audio.codec_name,width:video.width,height:video.height,rms:powers.map(Math.round),bytes:fs.statSync(audioVideo).size}));
+  console.log('P14 LOCAL AUDIO UI 2/2 PASS (synthetic signal only, no persona/provider)');
+
 
  }finally{if(ws)ws.close();chrome.kill();server.close();if(vite)await vite.close();await sleep(200);try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
 }
