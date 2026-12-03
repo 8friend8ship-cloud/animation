@@ -37,7 +37,7 @@ $('save').addEventListener('click',async()=>{
  try{
   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||!f.size||f.size>20000000)throw Error('PNG/JPEG/WebP, 최대 20MB');
   const bitmap=await createImageBitmap(f);
-  try{if(bitmap.width<1||bitmap.height<1||bitmap.width*bitmap.height>40000000)throw Error('이미지 픽셀 제한 초과');}finally{bitmap.close();}
+  try{if(bitmap.width<1||bitmap.height<1||bitmap.width*bitmap.height>40000000)throw Error('이미지 픽셀 제한 초과');const expected=j.aspectRatio==='16:9'?16/9:9/16;if(Math.abs(bitmap.width/bitmap.height/expected-1)>0.02)throw Error('이미지 비율 불일치: '+j.aspectRatio+' 원본을 선택하세요');}finally{bitmap.close();}
   const digest=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
   const sha256=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
   const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});
