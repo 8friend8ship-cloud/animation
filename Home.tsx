@@ -7,7 +7,7 @@ import React, {ChangeEvent, useEffect, useRef, useState, useCallback} from 'reac
 import {GoogleGenAI, Modality, Type} from '@google/genai';
 import GIF from 'gif.js';
 import JSZip from 'jszip';
-import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, createImageJobs, resolveImageResults, ImageBridgeJob} from './bridge/sceneStylePlan';
+import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, createImageJobs, resolveImageResults, ImageBridgeJob, P14_PENDING_KEY, parsePendingImageJobs, serializePendingImageJobs} from './bridge/sceneStylePlan';
 import {createBrowserH264MP4Encoder} from './bridge/h264BrowserEncoder';
 import {
   ArrowLeft,
@@ -377,8 +377,17 @@ export default function Home() {
     }
   });
   const imageJobRef = useRef<HTMLInputElement>(null);
-  const pendingImageJobs = useRef<Map<string,ImageBridgeJob>>(new Map());
-  const [pendingImageCount,setPendingImageCount] = useState(0);
+  const [restoredJobs] = useState(()=>{
+    try{return parsePendingImageJobs(sessionStorage.getItem(P14_PENDING_KEY));}
+    catch(e){console.warn('P14 pending ledger invalid:',e);return new Map<string,ImageBridgeJob>();}
+  });
+  const pendingImageJobs = useRef<Map<string,ImageBridgeJob>>(restoredJobs);
+  const [pendingImageCount,setPendingImageCount] = useState(restoredJobs.size);
+  const [bridgeHydrated,setBridgeHydrated] = useState(false);
+  const clearPendingImageJobs=()=>{
+    sessionStorage.removeItem(P14_PENDING_KEY);
+    pendingImageJobs.current.clear();setPendingImageCount(0);
+  };
   const batchLock = useRef(false);
   const latestScene = useRef({sceneData,frames,aspectRatio,currentFrameIndex});
   latestScene.current={sceneData,frames,aspectRatio,currentFrameIndex};
@@ -453,7 +462,7 @@ export default function Home() {
 
   // Load initial state from IndexedDB on mount
   useEffect(() => {
-    idb.get('frames').then((savedFrames) => {
+    const restoreFrames=idb.get('frames').then((savedFrames) => {
       if (savedFrames && Array.isArray(savedFrames)) {
         setFrames(savedFrames);
         const initialHistory: { [key: number]: (string | string[])[] } = {};
@@ -475,11 +484,13 @@ export default function Home() {
       }
     });
 
-    idb.get('sceneData').then((savedSceneData) => {
+    const restoreScenes=idb.get('sceneData').then((savedSceneData) => {
       if (savedSceneData && Array.isArray(savedSceneData)) {
         setSceneData(savedSceneData);
       }
     });
+
+    Promise.all([restoreFrames,restoreScenes]).then(()=>setBridgeHydrated(true)).catch(e=>console.warn('P14 restore failed:',e));
 
     idb.get('audioInfo').then((savedAudio) => {
       if (savedAudio && savedAudio.blob) {
@@ -629,7 +640,7 @@ export default function Home() {
         console.warn('Failed to clear localStorage on reset:', e);
       }
       
-      pendingImageJobs.current.clear();setPendingImageCount(0);
+      try{clearPendingImageJobs();}catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);return;}
       // Clear IndexedDB store
       idb.clear();
 
@@ -1010,6 +1021,7 @@ export default function Home() {
       setTargetAspectRatio(newRatio);
       setShowAspectRatioConfirm(true);
     } else {
+      try{clearPendingImageJobs();}catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);return;}
       setAspectRatio(newRatio);
       setFrames(Array(frames.length).fill(null));
       setHistory({});
@@ -1018,7 +1030,9 @@ export default function Home() {
   };
 
   const handleConfirmAspectRatioChange = () => {
+    if(batchLock.current||isLoading||isGeneratingSynopsis)return;
     if (targetAspectRatio) {
+      try{clearPendingImageJobs();}catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);return;}
       setAspectRatio(targetAspectRatio);
       setFrames(Array(frames.length).fill(null));
       setHistory({});
@@ -1030,6 +1044,7 @@ export default function Home() {
 
   const addFrame = () => {
     if(batchLock.current||isGeneratingSynopsis||isLoading)return;
+    try{clearPendingImageJobs();}catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);return;}
     setFrames(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, null); return next; });
     setSceneData(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, {title: '', prompt: ''}); return next; });
     setFrameDurations(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, 1000); return next; });
@@ -1039,6 +1054,7 @@ export default function Home() {
   const deleteFrame = (idx: number) => {
     if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     if (frames.length <= 1) return;
+    try{clearPendingImageJobs();}catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);return;}
     setFrames(prev => prev.filter((_, i) => i !== idx));
     setSceneData(prev => prev.filter((_, i) => i !== idx));
     setFrameDurations(prev => prev.filter((_, i) => i !== idx));
@@ -1203,7 +1219,7 @@ export default function Home() {
         });
         const synopsis = normalizeScenePlan(JSON.parse(res.text ?? ''), settings.sceneCount, type==='audio'?data.duration*1000:undefined);
         const blank = Array<null>(synopsis.length).fill(null);
-        pendingImageJobs.current.clear();setPendingImageCount(0);
+        clearPendingImageJobs();
         setSceneData(synopsis);
         setFrames(blank);
         setFrameDurations(synopsis.map(s=>s.durationMs));
@@ -1604,7 +1620,7 @@ export default function Home() {
   };
 
   const exportImageJob = async () => {
-    if(batchLock.current||isLoading||isGeneratingSynopsis)return;
+    if(!bridgeHydrated||batchLock.current||isLoading||isGeneratingSynopsis)return;
     if(pendingImageJobs.current.size&&!window.confirm('새 작업 목록을 발급하면 이전에 발급한 미수신 작업 ID는 만료됩니다. 계속하시겠습니까?'))return;
     batchLock.current=true;setIsLoading(true);
     try {
@@ -1612,16 +1628,18 @@ export default function Home() {
       const jobs=await createImageJobs(snapshot,id=>stylePromptFor(id,null));
       const now=latestScene.current;
       if(now.sceneData!==snapshot.sceneData||now.frames!==snapshot.frames||now.aspectRatio!==snapshot.aspectRatio)throw Error('작업 도중 장면 변경');
-      const payload={schema:'P14_USER_IMAGE_BATCH_V2',jobs};
-      const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
-      const a=document.createElement('a');a.href=url;a.download='p14-image-jobs.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const payload=serializePendingImageJobs(jobs);
+      // Save the exact issuance before requesting a download. No provider replay on reload.
+      sessionStorage.setItem(P14_PENDING_KEY,payload);
       pendingImageJobs.current=new Map(jobs.map(j=>[j.jobId,j]));setPendingImageCount(jobs.length);
+      const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='p14-image-jobs.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
     finally{batchLock.current=false;setIsLoading(false);}
   };
   const importImageJob = async (event:ChangeEvent<HTMLInputElement>) => {
     const files=Array.from(event.target.files??[]) as File[];event.target.value='';if(!files.length)return;
-    if(batchLock.current||isLoading||isGeneratingSynopsis)return;
+    if(!bridgeHydrated||batchLock.current||isLoading||isGeneratingSynopsis)return;
     batchLock.current=true;setIsLoading(true);
     try{
       if(files.length>50||files.some(f=>f.size>30_000_000)||files.reduce((n,f)=>n+f.size,0)>60_000_000)throw Error('결과 파일 수 또는 총 용량 초과(60MB)');
@@ -1632,8 +1650,10 @@ export default function Home() {
       const next=snapshot.frames.slice();
       for(const r of results)next[r.index]=r.image;
       setFrames(next);
-      for(const r of results)pendingImageJobs.current.delete(r.jobId);
-      setPendingImageCount(pendingImageJobs.current.size);
+      // Keep the issued ledger in sessionStorage until reissue/reset. If the
+      // existing asynchronous frame save is interrupted, the same receipt can be recovered.
+      // Occupied frames are always rejected by resolveImageResults.
+      setPendingImageCount([...pendingImageJobs.current.values()].filter(j=>next[j.sceneIndex]===null).length);
     }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
     finally{batchLock.current=false;setIsLoading(false);}
   };
@@ -1711,8 +1731,8 @@ export default function Home() {
               </button>
           )}
           <div className="flex gap-2 mb-2">
-            <button disabled={isLoading||isGeneratingSynopsis} onClick={exportImageJob} className="flex-1 border rounded p-2 text-xs">빈 장면 작업 일괄 JSON</button>
-            <button disabled={isLoading||isGeneratingSynopsis} onClick={()=>imageJobRef.current?.click()} className="flex-1 border rounded p-2 text-xs">결과 여러 개 자동 배치 ({pendingImageCount})</button>
+            <button disabled={!bridgeHydrated||isLoading||isGeneratingSynopsis} onClick={exportImageJob} className="flex-1 border rounded p-2 text-xs">빈 장면 작업 일괄 JSON</button>
+            <button disabled={!bridgeHydrated||isLoading||isGeneratingSynopsis} onClick={()=>imageJobRef.current?.click()} className="flex-1 border rounded p-2 text-xs">결과 여러 개 자동 배치 ({[...pendingImageJobs.current.values()].filter(j=>frames[j.sceneIndex]===null).length})</button>
             <input ref={imageJobRef} type="file" accept=".json,application/json" multiple hidden onChange={importImageJob}/>
           </div>
           <div className="flex-grow overflow-y-auto space-y-2 pr-2 min-h-[250px] md:min-h-0">
