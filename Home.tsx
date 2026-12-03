@@ -7,6 +7,7 @@ import React, {ChangeEvent, useEffect, useRef, useState, useCallback} from 'reac
 import {GoogleGenAI, Modality, Type} from '@google/genai';
 import GIF from 'gif.js';
 import JSZip from 'jszip';
+import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, sceneFingerprint, readBridgeImage} from './bridge/sceneStylePlan';
 import {createBrowserH264MP4Encoder} from './bridge/h264BrowserEncoder';
 import {
   ArrowLeft,
@@ -77,7 +78,7 @@ const getAI = () => {
   return new GoogleGenAI({ apiKey: key });
 };
 
-const ai = getAI();
+// Resolve the existing Gemini client only when a provider operation is requested.
 
 const BLUE_TIE_BASE_IMAGE_DATA_URL = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNTQwIiB2aWV3Qm94PSIwIDAgOTYwIDU0MCI+CiAgPHJlY3Qgd2lkdGg9Ijk2MCIgaGVpZGhodD0iNTQwIiIGZpbGw9Im5vbmUiLz4KICA8ZyBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNNDgwIDMzMHYxMDAiIGZpbGw9Im5vbmUiLz4KICAgIDxwYXRoIGQ9Im00MjAgMzgwIDYwLTMwIDYwIDMwIiBmaWxsPSJub25lIi8+CiAgICA8cGF0aCBkPSJtNDQwIDQ4MCA0MC01MCA0MCA1MCINCiAgICAgIGZpbGw9Im5vbmUiLz4KICAgIDxjaXJjbGUgY3g9IjQ4MCIgY3k9IjI1MCIgcj0iODAiIGZpbGw9IiM0Mjg1ZjQiLz4KICAgIDxwYXRoIGQ9Im00ODAgMzMwLTIwIDIwIDIwIDQwIDIwLTQwLTIwLTIweiIgZmlsbD0iI2RiNDQzNyIgc3Ryb2tlLXdpZHRoPSI1Ii8+CiAgPC9nPgo8L3N2Zz4=';
 const RED_TIE_TEDDY_BASE_IMAGE_DATA_URL = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNTQwIiB2aWV3Qm94PSIwIDAgOTYwIDU0MCI+CiAgPHJlY3Qgd2lkdGg9Ijk2MCIgaGVpZ2h0PSI1NDAiIGZpbGw9Im5vbmUiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0ODAgMjcwKSBzY2FsZSgxLjUpIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxnIGZpbGw9IiM4ZDZlNjMiPgogICAgICA8Y2lyY2xlIGN4PSIwIiBjeT0iLTMwIiByPSI3MCIvPgogICAgICA8Y2lyY2xlIGN4PSItNjAiIGN5PSItODAiIHI9IjI1Ii8+CiAgICAgIDxjaXJjbGUgY3g9IjYwIiBjeT0iLTgwIiByPSIyNSIvPgogICAgICA8ZWxsaXBzZSBjeD0iMCIgY3k9IjgwIiByeD0iNTAiIHJ5PSI2MCIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iLTI1IiBjeT0iLTQwIiByPSIxMCIgZmlsbD0iI2ZmZiIvPgogICAgPGNpcmNsZSBjeD0iMjUiIGN5PSItNDAiIHI9IjEwIiBmaWxsPSIjZmZmIi8+CiAgICA8Y2lyY2xlIGN4PSItMjUiIGN5PSItNDAiIHI9IjQiIGZpbGw9IiMwMDAiLz4KICAgIDxjaXJjbGUgY3g9IjI1IiBjeT0iLTQwIiByPSI0IiBmaWxsPSIjMDAwIi8+CiAgICA8ZWxsaXBzZSBjeD0iMCIgY3k9Ii01IiByeD0iMjUiIHJ5PSIyMCIgZmlsbD0iI2VmZWJlOSIvPgogICAgPHBhdGggZD0iTTAgLTUgcSA1IDUgMCAxMCBxIC01IC01IDAgLTEweiIgZmlsbD0iIzAwMCIvPgogICAgPHBhdGggZD0iTS0yMCAyMCBBIDIwIDEwIDAgMCAwIDIwIDIwIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjQiLz4KICA8L2c+Cjwvc3ZnPg==';
@@ -201,17 +202,13 @@ const SCENE_ANIMATION_SYSTEM_INSTRUCTION = `You are a world-class animation dire
 - No text allowed.`;
 
 // Helper to get a stable preview URL for styles
-const getStylePreviewUrl = (styleName: string, prompt: string) => {
-  const seed = styleName.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const encodedPrompt = encodeURIComponent(`A cute cat, ${prompt}, detailed, high quality`);
-  return `https://image.pollinations.ai/prompt/${encodedPrompt}?width=300&height=300&seed=${seed}&nologo=true`;
-};
+const getStylePreviewUrl = (_styleName:string,_prompt:string) => 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#e2e8f0"/><path d="M50 240L140 100L200 180L250 120V240Z" fill="#94a3b8"/><text x="150" y="280" text-anchor="middle" font-size="14">PREVIEW NOT VERIFIED</text></svg>');
 
-type StyleCategory = '캐릭터/애니' | '예술/회화' | '3D/질감' | '디자인/심볼' | '분위기';
+type StyleCategory = '캐릭터/애니' | '예술/회화' | '3D/질감' | '디자인/심볼' | '분위기' | '교육/전문';
 
-const STYLE_CATEGORIES: StyleCategory[] = ['캐릭터/애니', '예술/회화', '3D/질감', '디자인/심볼', '분위기'];
+const STYLE_CATEGORIES: StyleCategory[] = ['캐릭터/애니', '예술/회화', '3D/질감', '디자인/심볼', '분위기', '교육/전문'];
 
-const ANIMATION_STYLES: { name: string; prompt: string; icon: React.ElementType; category: StyleCategory; baseImage?: string }[] = [
+const LEGACY_ANIMATION_STYLES: { name: string; prompt: string; icon: React.ElementType; category: StyleCategory; baseImage?: string }[] = [
   // 캐릭터/애니
   { name: '블루 타이', prompt: 'Rough SD character style with blue round head and red tie, black hand-drawn outlines.', icon: Bot, category: '캐릭터/애니', baseImage: BLUE_TIE_BASE_IMAGE_DATA_URL },
   { name: '레드타이 테디', prompt: 'Meme-style comical reaction cartoon, exaggerated expressions, rough black outlines.', icon: Laugh, category: '캐릭터/애니', baseImage: RED_TIE_TEDDY_BASE_IMAGE_DATA_URL },
@@ -259,9 +256,14 @@ const ANIMATION_STYLES: { name: string; prompt: string; icon: React.ElementType;
 ];
 
 
+const STYLE_NAME_ALIAS: Record<string,string> = {'지브리':'GHIBLI_LIKE'};
+const legacyWithIds = LEGACY_ANIMATION_STYLES.map(s=>({...s,id:STYLE_NAME_ALIAS[s.name] ?? styleCatalog.find(c=>c.nameKo===s.name)?.id ?? ''}));
+const ANIMATION_STYLES = [...legacyWithIds, ...styleCatalog.filter(c=>!legacyWithIds.some(s=>s.id===c.id)).map(c=>({id:c.id,name:c.nameKo,prompt:extraPrompts[c.id]??c.nameKo,icon:Palette,category:'교육/전문' as StyleCategory,baseImage:undefined}))];
+const stylePromptFor = (id:string|undefined,fallback:string|null)=>ANIMATION_STYLES.find(s=>s.id===id)?.prompt ?? fallback ?? 'detailed digital art';
+
 type AspectRatio = '16:9' | '9:16';
 type ActiveTool = 'pen' | 'eraser' | 'ai-eraser' | 'pan';
-type SynopsisScene = { title: string; prompt: string };
+type SynopsisScene = { title: string; prompt: string; styleId?: string; durationMs?: number };
 type ViewMode = 'timeline' | 'editor';
 type GenerationConfig = { type: 'audio' | 'script'; data: any };
 
@@ -374,6 +376,10 @@ export default function Home() {
       return 8;
     }
   });
+  const imageJobRef = useRef<HTMLInputElement>(null);
+  const batchLock = useRef(false);
+  const latestScene = useRef({sceneData,frames,aspectRatio,currentFrameIndex});
+  latestScene.current={sceneData,frames,aspectRatio,currentFrameIndex};
   const [isPlaying, setIsPlaying] = useState(false);
   const [subFrameIndex, setSubFrameIndex] = useState(0);
   
@@ -895,7 +901,7 @@ export default function Home() {
     const erasedData = mainCanvas.toDataURL('image/png');
     setIsLoading(true);
     try {
-      const res = await ai.models.generateContent({
+      const res = await getAI().models.generateContent({
         model: selectedModel,
         contents: { parts: [{ inlineData: { data: erasedData.split(',')[1], mimeType: 'image/png' } }, { text: `Fill the erased area in this ${aspectRatio} image. Prompt: ${prompt}` }] },
         config: { imageConfig: { aspectRatio } }
@@ -952,7 +958,7 @@ export default function Home() {
       let finalPrompt = `${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}\n\nCreate an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt || 'detailed digital art'}. NO TEXT.`;
       parts.push({ text: finalPrompt });
 
-      const res = await ai.models.generateContent({
+      const res = await getAI().models.generateContent({
         model: selectedModel,
         contents: { parts },
         config: { imageConfig: { aspectRatio } }
@@ -988,7 +994,7 @@ export default function Home() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt) return;
-    await generateFrameImage(currentFrameIndex, prompt, selectedStyle, selectedCharacterIndices);
+    await generateFrameImage(currentFrameIndex, prompt, stylePromptFor(sceneData[currentFrameIndex]?.styleId,selectedStyle), selectedCharacterIndices);
   };
 
   const handleAspectRatioChange = (newRatio: AspectRatio) => {
@@ -1057,7 +1063,7 @@ export default function Home() {
       setAudioInfo({ url, duration: buffer.duration, name: file.name, blob: file });
   
       const audioBase64 = await blobToBase64(file);
-      const transcriptionRes = await ai.models.generateContent({
+      const transcriptionRes = await getAI().models.generateContent({
           model: 'gemini-3-flash-preview',
           contents: { parts: [{ inlineData: { data: audioBase64, mimeType: file.type } }, { text: '이 오디오를 한글로 전사해줘.' }] }
       });
@@ -1118,7 +1124,7 @@ export default function Home() {
     
     setIsGeneratingNarration(true);
     try {
-      const res = await ai.models.generateContent({
+      const res = await getAI().models.generateContent({
         model: 'gemini-2.5-flash-preview-tts',
         contents: [{ parts: [{ text: `Say this naturally for an animation: ${textToSpeak}` }] }],
         config: {
@@ -1148,7 +1154,7 @@ export default function Home() {
     }
   };
   
-  const handleConfirmGeneration = async (settings: { sceneCount: number }) => {
+  const handleConfirmGeneration = async (settings: { sceneCount: number; generateImages?: boolean }) => {
     if (!generationConfig) return;
     setIsGeneratingSynopsis(true);
     setShowGenerationSettingsModal(false);
@@ -1162,7 +1168,8 @@ export default function Home() {
             finalPrompt = `다음 스크립트를 분석하여 총 ${settings.sceneCount}개의 애니메이션 장면으로 나눠주세요. 각 장면에 대해 짧고 설명적인 'title'과 AI 이미지 생성기를 위한 상세한 시각적 'prompt'를 제공해주세요. 프롬프트는 핵심 액션, 캐릭터, 설정, 분위기를 포착해야 합니다. 각 객체에 'title'과 'prompt' 키가 있는 객체의 JSON 배열로 응답해주세요. 프롬프트는 반드시 한국어로 작성해주세요. 스크립트: ${data.script}`;
         }
 
-        const res = await ai.models.generateContent({
+        finalPrompt += '\n추가 필수 필드: styleId(다음 목록의 정확한 ID), durationMs(양의 정수, 의미/감정 변화에 따른 예상 장면 길이). 기존 장면별 대본과 스타일을 유지하고 고정 시간 분할 금지. 음성 총 길이에 맞출 것. 스타일 후보 목록: '+JSON.stringify(styleCatalog.map(s=>({id:s.id,name:s.nameKo,family:s.family})));
+        const res = await getAI().models.generateContent({
             model: 'gemini-3-flash-preview',
             contents: finalPrompt,
             config: {
@@ -1173,19 +1180,22 @@ export default function Home() {
                         type: Type.OBJECT,
                         properties: {
                             title: { type: Type.STRING },
-                            prompt: { type: Type.STRING }
+                            prompt: { type: Type.STRING },
+                            styleId: { type: Type.STRING, enum: styleIds },
+                            durationMs: { type: Type.INTEGER }
                         },
-                        required: ["title", "prompt"]
+                        required: ["title", "prompt", "styleId", "durationMs"]
                     }
                 }
             }
         });
-        const synopsis = JSON.parse(res.text);
+        const synopsis = normalizeScenePlan(JSON.parse(res.text ?? ''), settings.sceneCount, type==='audio'?data.duration*1000:undefined);
+        const blank = Array<null>(synopsis.length).fill(null);
         setSceneData(synopsis);
-        setFrames(Array(synopsis.length).fill(null));
-        const durationPerFrame = type === 'audio' ? (data.duration * 1000 / synopsis.length) : 1000;
-        setFrameDurations(Array(synopsis.length).fill(durationPerFrame));
+        setFrames(blank);
+        setFrameDurations(synopsis.map(s=>s.durationMs));
         setCurrentFrameIndex(0);
+        if(settings.generateImages) await handleGenerateAllScenes(synopsis,blank);
 
     } catch (e) {
         setErrorMessage(parseError(e));
@@ -1196,12 +1206,14 @@ export default function Home() {
     }
 };
 
-  const handleGenerateAllScenes = async () => {
+  const handleGenerateAllScenes = async (planned: SynopsisScene[] = sceneData, existing: (string|string[]|null)[] = frames) => {
+      if(batchLock.current) return;
+      batchLock.current=true;
       setIsLoading(true);
-      const newFrames = [...frames];
+      const newFrames = [...existing];
       let generatedCount = 0;
-      for (let i = 0; i < sceneData.length; i++) {
-          if (frames[i] !== null) continue;
+      for (let i = 0; i < planned.length; i++) {
+          if (existing[i] !== null) continue;
           
           if (generatedCount > 0) {
               // 무료 티어의 분당 호출 속도 제한(RPM)을 초과하지 않도록 각 프레임 사이에 12초 대기 시간을 둡니다.
@@ -1223,10 +1235,10 @@ export default function Home() {
                 characterInstruction = "\n\nCRITICAL STYLE CONSISTENCY INSTRUCTION: The input image(s) provided are your reference for character design, features, style, colors, and clothing. You MUST generate the new image such that the main character matches this reference perfectly. Keep face, hair, outfit, and style consistent with the reference image.";
               }
 
-              let finalPrompt = `${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}\n\nCreate an image in ${aspectRatio} ratio. ${sceneData[i].prompt}. Style: ${selectedStyle || 'detailed digital art'}. NO TEXT.`;
+              let finalPrompt = `${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}\n\nCreate an image in ${aspectRatio} ratio. ${planned[i].prompt}. Style: ${stylePromptFor(planned[i].styleId,selectedStyle)}. NO TEXT.`;
               parts.push({ text: finalPrompt });
 
-              const res = await ai.models.generateContent({
+              const res = await getAI().models.generateContent({
                   model: selectedModel,
                   contents: { parts },
                   config: { imageConfig: { aspectRatio } }
@@ -1236,7 +1248,7 @@ export default function Home() {
                   newFrames[i] = `data:image/png;base64,${generated}`;
                   setFrames([...newFrames]);
                   generatedCount++;
-              }
+              } else { throw Error('이미지 응답 누락'); }
           } catch (e) {
               setErrorMessage(`${i+1}번째 장면 생성 중 오류 발생: ${parseError(e)}`);
               setShowErrorModal(true);
@@ -1245,6 +1257,7 @@ export default function Home() {
       }
       setIsAnimatingFrame(-1);
       setIsLoading(false);
+      batchLock.current=false;
   };
 
 
@@ -1554,7 +1567,7 @@ export default function Home() {
     setShowAnimateModal(false);
     setIsAnimatingFrame(idx);
     try {
-      const res = await ai.models.generateContent({
+      const res = await getAI().models.generateContent({
         model: selectedModel,
         contents: { parts: [{ inlineData: { data: src.split(',')[1], mimeType: 'image/png' } }, { text: `Generate ${count} frames animation.` }] },
         config: { systemInstruction: SCENE_ANIMATION_SYSTEM_INSTRUCTION, imageConfig: { aspectRatio } }
@@ -1570,15 +1583,32 @@ export default function Home() {
 
   const closeErrorModal = () => setShowErrorModal(false);
 
-  const handleSelectStyle = async (style: { name: string; prompt: string; icon: React.ElementType; baseImage?: string; }) => {
+  const handleSelectStyle = (style: {id:string;name:string;prompt:string}) => {
     setSelectedStyle(style.prompt);
-    
-    // Decoupled selection: do NOT overwrite the prompt/script!
-    // But immediately trigger generation in this style if there is an active prompt
-    const activePrompt = sceneData[currentFrameIndex]?.prompt || prompt;
-    if (activePrompt) {
-      await generateFrameImage(currentFrameIndex, activePrompt, style.prompt, selectedCharacterIndices);
-    }
+    setSceneData(prev=>prev.map((row,i)=>i===currentFrameIndex?{...row,styleId:style.id}:row));
+  };
+
+  const exportImageJob = async () => {
+    try {
+      const i=currentFrameIndex, scene=sceneData[i];
+      if(!scene?.prompt?.trim()||frames[i]!==null) throw Error('빈 장면과 프롬프트를 먼저 선택하세요');
+      const fingerprint=await sceneFingerprint(scene,i,aspectRatio);
+      const job={schema:'P14_USER_IMAGE_JOB_V1',sceneFingerprint:fingerprint,sceneIndex:i,aspectRatio,prompt:scene.prompt+'\nStyle: '+stylePromptFor(scene.styleId,selectedStyle),styleId:scene.styleId??null,status:'USER_ACTION_REQUIRED'};
+      const url=URL.createObjectURL(new Blob([JSON.stringify(job,null,2)],{type:'application/json'}));
+      const a=document.createElement('a'); a.href=url;a.download='p14-image-job-'+(i+1)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+  };
+  const importImageJob = async (event:ChangeEvent<HTMLInputElement>) => {
+    const file=event.target.files?.[0];event.target.value='';if(!file)return;
+    try{
+      const i=currentFrameIndex, scene=sceneData[i];
+      if(batchLock.current||isLoading||!scene||frames[i]!==null||file.size>30_000_000)throw Error('빈 장면 선택 또는 파일 용량 확인');
+      const fp=await sceneFingerprint(scene,i,aspectRatio);
+      const image=await readBridgeImage(JSON.parse(await file.text()),fp);
+      const now=latestScene.current;
+      if(batchLock.current||now.frames[i]!==null||!now.sceneData[i]||await sceneFingerprint(now.sceneData[i],i,now.aspectRatio)!==fp)throw Error('장면 변경으로 가져오기 중단');
+      setFrames(prev=>prev[i]===null?prev.map((v,j)=>i===j?image:v):prev);
+    }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
   };
 
   const renderTimelineView = () => (
@@ -1649,10 +1679,15 @@ export default function Home() {
               </div>
           </div>
           {sceneData.length > 0 && frames.some(f => f === null) && (
-              <button onClick={handleGenerateAllScenes} disabled={isLoading} className="w-full mb-2 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:bg-slate-400 flex-shrink-0">
+              <button onClick={()=>handleGenerateAllScenes()} disabled={isLoading||isGeneratingSynopsis} className="w-full mb-2 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-blue-700 disabled:bg-slate-400 flex-shrink-0">
                   {isLoading ? <><LoaderCircle className="w-4 h-4 animate-spin"/> 생성 중...</> : <><Clapperboard className="w-4 h-4"/> 모든 장면 생성</>}
               </button>
           )}
+          <div className="flex gap-2 mb-2">
+            <button disabled={isLoading||isGeneratingSynopsis} onClick={exportImageJob} className="flex-1 border rounded p-2 text-xs">이미지 작업 JSON</button>
+            <button disabled={isLoading||isGeneratingSynopsis} onClick={()=>imageJobRef.current?.click()} className="flex-1 border rounded p-2 text-xs">이미지 결과 가져오기</button>
+            <input ref={imageJobRef} type="file" accept=".json,application/json" hidden onChange={importImageJob}/>
+          </div>
           <div className="flex-grow overflow-y-auto space-y-2 pr-2 min-h-[250px] md:min-h-0">
             {frames.map((f, i) => (
               <div key={i} onClick={() => setCurrentFrameIndex(i)} onDoubleClick={() => setViewMode('editor')} className={`relative flex items-center gap-3 p-2 rounded-lg cursor-pointer border-2 transition-all ${currentFrameIndex === i ? 'border-blue-500 bg-blue-50' : 'border-transparent bg-white'}`}>
@@ -1660,7 +1695,7 @@ export default function Home() {
                 <div className="w-20 h-12 bg-slate-200 rounded overflow-hidden flex items-center justify-center">{f ? <img src={Array.isArray(f) ? f[0] : f} className="w-full h-full object-contain"/> : <span className="text-[10px] text-slate-400">빈 프레임</span>}</div>
                 <div className="flex-grow min-w-0 space-y-1.5" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-700 whitespace-nowrap">장면 {i+1}</span>
+                    <span className="text-xs font-bold text-slate-700 whitespace-nowrap">장면 {i+1}</span><span className="text-[10px]">{styleById.get(sceneData[i]?.styleId??'')?.nameKo??'미지정'}</span>
                     <input
                       type="text"
                       value={sceneData[i]?.title || ''}
@@ -2055,7 +2090,7 @@ function GenerationSettingsModal({ isOpen, onClose, config, onSubmit }) {
 
                 <div className="flex justify-end gap-4 mt-8">
                     <button onClick={onClose} className="px-6 py-2 bg-slate-200 text-slate-800 rounded-lg font-bold text-sm hover:bg-slate-300">취소</button>
-                    <button onClick={() => onSubmit({ sceneCount })} className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold text-sm hover:bg-blue-700">장면 생성</button>
+                    <button onClick={() => onSubmit({ sceneCount })} className="px-4 py-2 bg-slate-600 text-white rounded-lg font-bold text-sm">장면 계획</button><button onClick={() => {if(window.confirm('기존 Gemini 이미지 API로 빈 장면을 생성합니다. 현재 한도 및 비용을 확인했습니까?'))onSubmit({sceneCount,generateImages:true});}} className="px-4 py-2 bg-blue-600 text-white rounded-lg font-bold text-sm">장면+이미지 생성</button>
                 </div>
             </div>
         </div>
