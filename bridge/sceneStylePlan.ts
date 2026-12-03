@@ -115,3 +115,25 @@ export function serializePendingImageJobs(jobs:Iterable<ImageBridgeJob>):string{
  parsePendingImageJobs(value);
  return value;
 }
+
+/** User-selected review bundle, not a provider receipt or production approval. */
+export async function readReviewProject(raw:unknown):Promise<{plan:ScenePlan[];frames:string[];aspectRatio:'16:9'|'9:16';sourceSha256:string}>{
+ const p=raw as any;
+ const hex=(x:unknown)=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ if(!p||p.schema!=='P14_REVIEW_PROJECT_V1'||p.status!=='REVIEW_ONLY'||p.publicRelease!==false||p.sourceKind!=='GPT_IMAGE_NATIVE_GENERATED_SHEET_DERIVED'||!hex(p.sourceSha256)||!['16:9','9:16'].includes(p.aspectRatio)||!Array.isArray(p.scenes)||p.scenes.length<1||p.scenes.length>50)throw Error('검수 프로젝트 형식 또는 승인 상태 오류');
+ const plan=normalizeScenePlan(p.scenes,p.scenes.length);
+ if(!Number.isSafeInteger(p.totalDurationMs)||p.totalDurationMs>300000||plan.reduce((n,r)=>n+r.durationMs,0)!==p.totalDurationMs)throw Error('검수 프로젝트 시간 불일치');
+ const snapshot={sceneData:plan,frames:plan.map(()=>null),aspectRatio:p.aspectRatio as '16:9'|'9:16'};
+ const jobs=await createImageJobs(snapshot,id=>id);
+ const pending=new Map(jobs.map(j=>[j.jobId,j]));
+ const hashes=new Set<string>();let size=0;
+ const receipts=jobs.map((j,i)=>{
+   const row=p.scenes[i];
+   if(row.sceneIndex!==i||!hex(row.sha256)||hashes.has(row.sha256)||typeof row.dataUrl!=='string')throw Error('검수 이미지 순서 또는 SHA 오류');
+   hashes.add(row.sha256);size+=row.dataUrl.length;if(size>24_000_000)throw Error('검수 프로젝트 이미지 용량 초과');
+   return {schema:'P14_USER_IMAGE_RESULT_V2',jobId:j.jobId,sceneIndex:i,sceneFingerprint:j.sceneFingerprint,source:'USER_SELECTED_LOCAL_FILE',sha256:row.sha256,dataUrl:row.dataUrl};
+ });
+ const results=await resolveImageResults(receipts,pending,snapshot);
+ const frames=Array<string>(plan.length);for(const r of results)frames[r.index]=r.image;
+ return {plan,frames,aspectRatio:snapshot.aspectRatio,sourceSha256:p.sourceSha256};
+}
