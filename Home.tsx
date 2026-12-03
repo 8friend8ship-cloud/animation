@@ -1620,7 +1620,7 @@ export default function Home() {
     finally{batchLock.current=false;setIsLoading(false);}
   };
   const importImageJob = async (event:ChangeEvent<HTMLInputElement>) => {
-    const files=Array.from(event.target.files??[]);event.target.value='';if(!files.length)return;
+    const files=Array.from(event.target.files??[]) as File[];event.target.value='';if(!files.length)return;
     if(batchLock.current||isLoading||isGeneratingSynopsis)return;
     batchLock.current=true;setIsLoading(true);
     try{
