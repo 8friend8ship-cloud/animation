@@ -94,7 +94,7 @@ async function main(){
   await evalJS(button('빈 장면 작업 일괄 JSON')+'.click()');
   const jobFile=await getDownload('p14-image-jobs');const batch=JSON.parse(fs.readFileSync(jobFile,'utf8'));assert.equal(batch.jobs.length,3);
   await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
-  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(3)")'),'restored 3');
+  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+')?.textContent.includes("(3)")'),'restored 3');
   const saved=await evalJS('sessionStorage.getItem("animation_studio_p14_pending_jobs_v2")');assert.deepEqual(JSON.parse(saved),batch);
   console.log('P14 UI PASS: actual app exports 3 jobs and same-tab reload restores exact IDs');
   // Use the extension popup HTML and actual handlers as a local isolated page.
@@ -111,13 +111,13 @@ async function main(){
   }
   await navigate(origin+'/');await ready('결과 여러 개 자동 배치');
   await setFiles('input[type="file"][multiple][accept=".json,application/json"]',outputs);
-  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(0)")'),'app import 3');
+  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+')?.textContent.includes("(0)")'),'app import 3');
   await until(()=>evalJS('(()=>{try{return JSON.parse(localStorage.getItem("animation_studio_frames")||"[]").filter(Boolean).length===3}catch{return false}})()'),'actual frames persisted');
   const persisted=await evalJS('JSON.parse(localStorage.getItem("animation_studio_frames"))');
   assert.deepEqual(persisted,fixture.images);
   console.log('P14 UI PASS: popup writes 3 real result files, actual app imports exact scenes in mixed order');
   await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
-  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(0)")'),'completed frames restored');
+  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+')?.textContent.includes("(0)")'),'completed frames restored');
   await until(()=>evalJS('!!document.querySelector("button:has(svg.lucide-settings-2)")'),'settings toggle');
   await click('button:has(svg.lucide-settings-2)');
   await ready('콘텐츠 내보내기');await evalJS(button('콘텐츠 내보내기')+'.click()');
