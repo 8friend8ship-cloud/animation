@@ -7,7 +7,7 @@ import React, {ChangeEvent, useEffect, useRef, useState, useCallback} from 'reac
 import {GoogleGenAI, Modality, Type} from '@google/genai';
 import GIF from 'gif.js';
 import JSZip from 'jszip';
-import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, createImageJobs, resolveImageResults, ImageBridgeJob, P14_PENDING_KEY, parsePendingImageJobs, serializePendingImageJobs} from './bridge/sceneStylePlan';
+import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, createImageJobs, resolveImageResults, ImageBridgeJob, P14_PENDING_KEY, parsePendingImageJobs, serializePendingImageJobs, readReviewProject} from './bridge/sceneStylePlan';
 import {createBrowserH264MP4Encoder} from './bridge/h264BrowserEncoder';
 import {
   ArrowLeft,
@@ -377,6 +377,7 @@ export default function Home() {
     }
   });
   const imageJobRef = useRef<HTMLInputElement>(null);
+  const reviewProjectRef = useRef<HTMLInputElement>(null);
   const [restoredJobs] = useState(()=>{
     try{return parsePendingImageJobs(sessionStorage.getItem(P14_PENDING_KEY));}
     catch(e){console.warn('P14 pending ledger invalid:',e);return new Map<string,ImageBridgeJob>();}
@@ -1619,6 +1620,25 @@ export default function Home() {
     finally{batchLock.current=false;setIsLoading(false);}
   };
 
+  const canImportReviewProject=bridgeHydrated&&audioHydrated&&!isLoading&&!isGeneratingSynopsis&&!isTranscribing&&!isGeneratingNarration&&!isExportingMp4&&!isExporting&&!isExportingWebM&&!isPlaying&&isAnimatingFrame<0&&frames.length===1&&frames[0]===null&&sceneData.length===0&&cast.length===0&&!audioInfo&&!scriptText.trim()&&!prompt.trim()&&pendingImageJobs.current.size===0;
+  const importReviewProject=async(event:ChangeEvent<HTMLInputElement>)=>{
+    const file=event.target.files?.[0];event.target.value='';
+    if(!file||!canImportReviewProject||batchLock.current)return;
+    if(!window.confirm('빈 프로젝트에 검수용 이미지와 장면을 불러옵니다. 승인된 공급자 영수증 또는 공개 승인으로 처리하지 않습니다. 계속하시겠습니까?'))return;
+    batchLock.current=true;setIsLoading(true);
+    try{
+      if(file.size>25_000_000)throw Error('검수 프로젝트 용량 초과(25MB)');
+      const snapshot=latestScene.current;
+      const result=await readReviewProject(JSON.parse(await file.text()));
+      const now=latestScene.current;
+      if(now.sceneData!==snapshot.sceneData||now.frames!==snapshot.frames||now.aspectRatio!==snapshot.aspectRatio||pendingImageJobs.current.size)throw Error('작업 변경: 기존 프로젝트 보호');
+      setAspectRatio(result.aspectRatio);setSceneData(result.plan);setFrameDurations(result.plan.map(x=>x.durationMs));setFrames(result.frames);
+      setCurrentFrameIndex(0);setFps(24);setPrompt(result.plan[0].prompt);setViewMode('timeline');
+      setHistory(Object.fromEntries(result.frames.map((image,i)=>[i,[image]])));setHistoryIndex(Object.fromEntries(result.frames.map((_,i)=>[i,0])));
+    }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+    finally{batchLock.current=false;setIsLoading(false);}
+  };
+
   const renderTimelineView = () => (
     <div className="flex-grow w-full flex flex-col md:flex-row items-stretch gap-4 md:overflow-hidden min-h-0">
       <div className="flex-grow flex flex-col items-center justify-center p-4 bg-slate-200 rounded-xl min-h-[40vh] md:min-h-[50vh] relative flex-shrink-0">
@@ -1696,6 +1716,8 @@ export default function Home() {
             <button disabled={!bridgeHydrated||isLoading||isGeneratingSynopsis} onClick={()=>imageJobRef.current?.click()} className="flex-1 border rounded p-2 text-xs">결과 여러 개 자동 배치 ({[...pendingImageJobs.current.values()].filter(j=>frames[j.sceneIndex]===null).length})</button>
             <input ref={imageJobRef} type="file" accept=".json,application/json" multiple hidden onChange={importImageJob}/>
           </div>
+          <button disabled={!canImportReviewProject} onClick={()=>reviewProjectRef.current?.click()} className="w-full border rounded p-2 mb-2 text-xs disabled:opacity-50" title="빈 프로젝트 전용 · 실제 이미지 파일 해시 및 비율 검수 · 공개 승인 아님">검수 프로젝트 가져오기 (빈 프로젝트 전용)</button>
+          <input ref={reviewProjectRef} data-p14-review-project="true" type="file" accept=".json,application/json" hidden onChange={importReviewProject}/>
           <div className="flex-grow overflow-y-auto space-y-2 pr-2 min-h-[250px] md:min-h-0">
             {frames.map((f, i) => (
               <div key={i} onClick={() => setCurrentFrameIndex(i)} onDoubleClick={() => setViewMode('editor')} className={`relative flex items-center gap-3 p-2 rounded-lg cursor-pointer border-2 transition-all ${currentFrameIndex === i ? 'border-blue-500 bg-blue-50' : 'border-transparent bg-white'}`}>
