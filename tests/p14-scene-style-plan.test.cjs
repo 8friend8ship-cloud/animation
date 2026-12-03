@@ -49,5 +49,12 @@ async function check(name,fn){await fn();checks.push(name);}
  await check('wrong scene index rejected',async()=>assert.rejects(()=>p.resolveImageResults([{...results[0],sceneIndex:1}],pending,shot)));
  await check('completed frame skipped on issue',async()=>{let j=await p.createImageJobs({...shot,frames:[null,'existing',null]},id=>id);assert.equal(j.map(r=>r.sceneIndex).join(','),'0,2');});
  await check('bad last receipt does not mutate snapshot or pending',async()=>{await assert.rejects(()=>p.resolveImageResults([results[0],{...results[2],sha256:'0'.repeat(64)}],pending,shot));assert.equal(shot.frames.filter(v=>v===null).length,3);assert.equal(pending.size,3);});
+
+ await check('pending issuance serializes exact job IDs',()=>{const restored=p.parsePendingImageJobs(p.serializePendingImageJobs(jobs));assert.equal([...restored.keys()].join(','),jobs.map(x=>x.jobId).join(','));});
+ await check('malformed pending JSON rejected',()=>assert.throws(()=>p.parsePendingImageJobs('{')));
+ await check('duplicate stored job rejected',()=>assert.throws(()=>p.serializePendingImageJobs([jobs[0],jobs[0]])));
+ await check('invalid stored style rejected',()=>assert.throws(()=>p.serializePendingImageJobs([{...jobs[0],styleId:'UNKNOWN'}])));
+ await check('16:9 and 9:16 actual dimensions',()=>{assert.ok(p.matchesImageRatio(1920,1080,'16:9'));assert.ok(p.matchesImageRatio(1080,1920,'9:16'));});
+ await check('square and wrong orientation rejected',()=>{assert.ok(!p.matchesImageRatio(1024,1024,'16:9'));assert.ok(!p.matchesImageRatio(1080,1920,'16:9'));});
  console.log('P14 fixture '+checks.length+'/'+checks.length+' PASS\n'+checks.join('\n'));
 })().catch(e=>{console.error(e);process.exitCode=1;});
