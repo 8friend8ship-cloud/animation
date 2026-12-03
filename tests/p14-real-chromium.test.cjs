@@ -220,6 +220,29 @@ async function main(){
   assert.equal(await evalJS('('+button('검수 프로젝트 가져오기')+').disabled'),true);
   console.log('P14 REVIEW PROJECT UI 3/3 PASS: corrupt reject, valid image/duration import, existing project protection after reload (fixture only)');
 
+  // Real silent app exports, not a metadata-only dimension test. Fixture images only.
+  for(const [resolution,width,height] of [[720,1280,720],[1080,1920,1080]]){
+    await navigate(reviewOrigin+'/');await ready('결과 여러 개 자동 배치');
+    await until(()=>evalJS('!!document.querySelector("button:has(svg.lucide-settings-2)")'),'resolution export settings');
+    await click('button:has(svg.lucide-settings-2)');
+    await ready('콘텐츠 내보내기');await evalJS(button('콘텐츠 내보내기')+'.click()');
+    await until(()=>evalJS('!!document.querySelector("[data-p14-mp4-resolution]")'),'resolution selector');
+    assert.equal(await evalJS('document.querySelector("[data-p14-mp4-resolution]").value'),'540');
+    await evalJS('(()=>{const s=document.querySelector("[data-p14-mp4-resolution]");s.value='+JSON.stringify(String(resolution))+';s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    await until(()=>evalJS('document.querySelector("[data-p14-mp4-resolution]").value==='+JSON.stringify(String(resolution))),'selected resolution');
+    // Delete only prior fixture downloads inside this temporary test directory.
+    for(const name of fs.readdirSync(dl))if(/^animation.*\.mp4$/.test(name))fs.unlinkSync(path.join(dl,name));
+    await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()',true);
+    let highFile;const deadline=Date.now()+120000;
+    while(!highFile&&Date.now()<deadline){const name=fs.readdirSync(dl).find(x=>/^animation.*\.mp4$/.test(x));if(name)highFile=path.join(dl,name);else await sleep(250);}
+    assert.ok(highFile,'high resolution MP4 download timeout '+resolution);
+    const highBytes=fs.readFileSync(highFile);assert.equal(highBytes.subarray(4,8).toString(),'ftyp');
+    const highQA=await evalJS('(async()=>{const v=document.createElement("video");v.muted=true;const url=URL.createObjectURL(new Blob([Uint8Array.from(atob('+JSON.stringify(highBytes.toString('base64'))+'),c=>c.charCodeAt(0))],{type:"video/mp4"}));try{await new Promise((r,j)=>{const timer=setTimeout(()=>j(Error("video metadata timeout")),10000);v.onloadeddata=()=>{clearTimeout(timer);r()};v.onerror=()=>{clearTimeout(timer);j(Error("video decode"))};v.src=url;});return {width:v.videoWidth,height:v.videoHeight,duration:v.duration}}finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(url)}})()');
+    assert.equal(highQA.width,width);assert.equal(highQA.height,height);assert.ok(Math.abs(highQA.duration-15)<0.15,JSON.stringify(highQA));
+    console.log('P14 HIGH RESOLUTION MP4 PASS '+JSON.stringify({resolution,...highQA,bytes:highBytes.length}));
+  }
+
+
 
 
  }finally{if(ws)ws.close();chrome.kill();server.close();if(vite)await vite.close();await sleep(200);try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
