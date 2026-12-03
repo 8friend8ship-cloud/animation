@@ -83,7 +83,7 @@ async function main(){
   const click=async(selector)=>evalJS('document.querySelector('+JSON.stringify(selector)+').click()');
   const button=txt=>'Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes('+JSON.stringify(txt)+'))';
   const ready=txt=>until(()=>evalJS('!!('+button(txt)+')&&!('+button(txt)+').disabled'),txt);
-  const getDownload=prefix=>until(()=>{const file=fs.readdirSync(dl).find(x=>x.startsWith(prefix)&&x.endsWith('.json'));return file?path.join(dl,file):null;},prefix);
+  const getDownload=(prefix,suffix='.json')=>until(()=>{const file=fs.readdirSync(dl).find(x=>x.startsWith(prefix)&&x.endsWith(suffix));return file?path.join(dl,file):null;},prefix);
   await cdp('Page.setDownloadBehavior',{behavior:'allow',downloadPath:dl});
   const {createServer}=await import('vite');vite=await createServer({server:{host:'127.0.0.1',port:0,strictPort:false},logLevel:'error'});await vite.listen();
   const origin='http://127.0.0.1:'+vite.httpServer.address().port;
@@ -118,10 +118,27 @@ async function main(){
   console.log('P14 UI PASS: popup writes 3 real result files, actual app imports exact scenes in mixed order');
   await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
   await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(0)")'),'completed frames restored');
+  await ready('콘텐츠 내보내기');await evalJS(button('콘텐츠 내보내기')+'.click()');
+  await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()');
+  const mp4=await getDownload('animation','.mp4');
+  const mp4bytes=fs.readFileSync(mp4);assert.ok(mp4bytes.length>1000);assert.equal(mp4bytes.subarray(4,8).toString(),'ftyp');
+  // Decode actual downloaded file in Chrome; no model, no external upload.
+  const mp4QA=await evalJS(`(async()=>{const video=document.createElement('video');video.muted=true;video.preload='auto';
+    const wait=(name)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('video '+name+' timeout')),4000);video.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});video.addEventListener('error',()=>{clearTimeout(timer);reject(Error('video decode'));},{once:true});});
+    const data=Uint8Array.from(atob('`+mp4bytes.toString('base64')+`'),c=>c.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));
+    try{const ready=wait('loadeddata');video.src=url;await ready;const colors=[];
+      const c=document.createElement('canvas');c.width=1;c.height=1;const ctx=c.getContext('2d');
+      for(const time of [1,5,12]){const seek=wait('seeked');video.currentTime=time;await seek;ctx.drawImage(video,0,0,1,1);colors.push(Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3));}
+      return {duration:video.duration,width:video.videoWidth,height:video.videoHeight,colors};
+    }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}})()`);
+  assert.ok(Math.abs(mp4QA.duration-15)<0.15,JSON.stringify(mp4QA));assert.equal(mp4QA.width,960);assert.equal(mp4QA.height,540);
+  for(let i=0;i<3;i++)assert.ok(mp4QA.colors[i][i]>Math.max(...mp4QA.colors[i].filter((_,j)=>j!==i))+50,JSON.stringify(mp4QA));
+  console.log('P14 UI PASS: actual silent MP4 export and 3 segment browser decode '+JSON.stringify({...mp4QA,bytes:mp4bytes.length}));
   await setFiles('input[type="file"][multiple][accept=".json,application/json"]',[outputs[0]]);
   await until(()=>evalJS('document.body.textContent.includes("장면 변경 또는 기존 프레임 보호")'),'duplicate protected');
   console.log('P14 UI PASS: reload retains images and duplicate result rejected');
-  console.log('P14 APP + POPUP UI 4/4 PASS (local page, not installed Chrome extension; no provider call)');
+  console.log('P14 APP + POPUP UI 5/5 PASS (local page, not installed Chrome extension; no provider call)');
 
  }finally{if(ws)ws.close();chrome.kill();server.close();if(vite)await vite.close();await sleep(200);try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
 }
