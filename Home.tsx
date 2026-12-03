@@ -7,7 +7,7 @@ import React, {ChangeEvent, useEffect, useRef, useState, useCallback} from 'reac
 import {GoogleGenAI, Modality, Type} from '@google/genai';
 import GIF from 'gif.js';
 import JSZip from 'jszip';
-import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, sceneFingerprint, readBridgeImage} from './bridge/sceneStylePlan';
+import {styleCatalog, styleIds, styleById, extraPrompts, normalizeScenePlan, createImageJobs, resolveImageResults, ImageBridgeJob} from './bridge/sceneStylePlan';
 import {createBrowserH264MP4Encoder} from './bridge/h264BrowserEncoder';
 import {
   ArrowLeft,
@@ -377,6 +377,8 @@ export default function Home() {
     }
   });
   const imageJobRef = useRef<HTMLInputElement>(null);
+  const pendingImageJobs = useRef<Map<string,ImageBridgeJob>>(new Map());
+  const [pendingImageCount,setPendingImageCount] = useState(0);
   const batchLock = useRef(false);
   const latestScene = useRef({sceneData,frames,aspectRatio,currentFrameIndex});
   latestScene.current={sceneData,frames,aspectRatio,currentFrameIndex};
@@ -612,6 +614,7 @@ export default function Home() {
   }, [fps]);
 
   const handleResetProject = () => {
+    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
     if (window.confirm("정말로 모든 작업을 초기화하고 새 프로젝트를 시작하시겠습니까? 이 작업은 되돌릴 수 없습니다.")) {
       try {
         localStorage.removeItem('animation_studio_frames');
@@ -626,6 +629,7 @@ export default function Home() {
         console.warn('Failed to clear localStorage on reset:', e);
       }
       
+      pendingImageJobs.current.clear();setPendingImageCount(0);
       // Clear IndexedDB store
       idb.clear();
 
@@ -1199,6 +1203,7 @@ export default function Home() {
         });
         const synopsis = normalizeScenePlan(JSON.parse(res.text ?? ''), settings.sceneCount, type==='audio'?data.duration*1000:undefined);
         const blank = Array<null>(synopsis.length).fill(null);
+        pendingImageJobs.current.clear();setPendingImageCount(0);
         setSceneData(synopsis);
         setFrames(blank);
         setFrameDurations(synopsis.map(s=>s.durationMs));
@@ -1599,26 +1604,38 @@ export default function Home() {
   };
 
   const exportImageJob = async () => {
+    if(batchLock.current||isLoading||isGeneratingSynopsis)return;
+    if(pendingImageJobs.current.size&&!window.confirm('새 작업 목록을 발급하면 이전에 발급한 미수신 작업 ID는 만료됩니다. 계속하시겠습니까?'))return;
+    batchLock.current=true;setIsLoading(true);
     try {
-      const i=currentFrameIndex, scene=sceneData[i];
-      if(!scene?.prompt?.trim()||!scene.styleId||!styleById.has(scene.styleId)||frames[i]!==null) throw Error('빈 장면과 프롬프트를 먼저 선택하세요');
-      const fingerprint=await sceneFingerprint(scene,i,aspectRatio);
-      const job={schema:'P14_USER_IMAGE_JOB_V1',sceneFingerprint:fingerprint,sceneIndex:i,aspectRatio,prompt:scene.prompt+'\nStyle: '+stylePromptFor(scene.styleId,selectedStyle),styleId:scene.styleId??null,status:'USER_ACTION_REQUIRED'};
-      const url=URL.createObjectURL(new Blob([JSON.stringify(job,null,2)],{type:'application/json'}));
-      const a=document.createElement('a'); a.href=url;a.download='p14-image-job-'+(i+1)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const snapshot=latestScene.current;
+      const jobs=await createImageJobs(snapshot,id=>stylePromptFor(id,null));
+      const now=latestScene.current;
+      if(now.sceneData!==snapshot.sceneData||now.frames!==snapshot.frames||now.aspectRatio!==snapshot.aspectRatio)throw Error('작업 도중 장면 변경');
+      const payload={schema:'P14_USER_IMAGE_BATCH_V2',jobs};
+      const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='p14-image-jobs.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      pendingImageJobs.current=new Map(jobs.map(j=>[j.jobId,j]));setPendingImageCount(jobs.length);
     }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+    finally{batchLock.current=false;setIsLoading(false);}
   };
   const importImageJob = async (event:ChangeEvent<HTMLInputElement>) => {
-    const file=event.target.files?.[0];event.target.value='';if(!file)return;
+    const files=Array.from(event.target.files??[]);event.target.value='';if(!files.length)return;
+    if(batchLock.current||isLoading||isGeneratingSynopsis)return;
+    batchLock.current=true;setIsLoading(true);
     try{
-      const i=currentFrameIndex, scene=sceneData[i];
-      if(batchLock.current||isLoading||isGeneratingSynopsis||!scene?.styleId||frames[i]!==null||file.size>30_000_000)throw Error('빈 장면 선택 또는 파일 용량 확인');
-      const fp=await sceneFingerprint(scene,i,aspectRatio);
-      const image=await readBridgeImage(JSON.parse(await file.text()),fp);
+      if(files.length>50||files.some(f=>f.size>30_000_000)||files.reduce((n,f)=>n+f.size,0)>60_000_000)throw Error('결과 파일 수 또는 총 용량 초과(60MB)');
+      const snapshot=latestScene.current;
+      const results=await resolveImageResults(await Promise.all(files.map(async f=>JSON.parse(await f.text()))),pendingImageJobs.current,snapshot);
       const now=latestScene.current;
-      if(batchLock.current||now.frames[i]!==null||!now.sceneData[i]||await sceneFingerprint(now.sceneData[i],i,now.aspectRatio)!==fp)throw Error('장면 변경으로 가져오기 중단');
-      setFrames(prev=>prev[i]===null?prev.map((v,j)=>i===j?image:v):prev);
+      if(now.sceneData!==snapshot.sceneData||now.frames!==snapshot.frames||now.aspectRatio!==snapshot.aspectRatio)throw Error('장면 변경으로 가져오기 중단');
+      const next=snapshot.frames.slice();
+      for(const r of results)next[r.index]=r.image;
+      setFrames(next);
+      for(const r of results)pendingImageJobs.current.delete(r.jobId);
+      setPendingImageCount(pendingImageJobs.current.size);
     }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+    finally{batchLock.current=false;setIsLoading(false);}
   };
 
   const renderTimelineView = () => (
@@ -1694,9 +1711,9 @@ export default function Home() {
               </button>
           )}
           <div className="flex gap-2 mb-2">
-            <button disabled={isLoading||isGeneratingSynopsis} onClick={exportImageJob} className="flex-1 border rounded p-2 text-xs">이미지 작업 JSON</button>
-            <button disabled={isLoading||isGeneratingSynopsis} onClick={()=>imageJobRef.current?.click()} className="flex-1 border rounded p-2 text-xs">이미지 결과 가져오기</button>
-            <input ref={imageJobRef} type="file" accept=".json,application/json" hidden onChange={importImageJob}/>
+            <button disabled={isLoading||isGeneratingSynopsis} onClick={exportImageJob} className="flex-1 border rounded p-2 text-xs">빈 장면 작업 일괄 JSON</button>
+            <button disabled={isLoading||isGeneratingSynopsis} onClick={()=>imageJobRef.current?.click()} className="flex-1 border rounded p-2 text-xs">결과 여러 개 자동 배치 ({pendingImageCount})</button>
+            <input ref={imageJobRef} type="file" accept=".json,application/json" multiple hidden onChange={importImageJob}/>
           </div>
           <div className="flex-grow overflow-y-auto space-y-2 pr-2 min-h-[250px] md:min-h-0">
             {frames.map((f, i) => (
