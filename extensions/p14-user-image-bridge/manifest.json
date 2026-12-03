@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "P14 사용자 이미지 브릿지",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "사용자가 저장한 이미지를 장면 작업 JSON과 연결합니다. 웹페이지 자동 수집 없음.",
   "action": {
     "default_popup": "popup.html"
