@@ -414,6 +414,7 @@ export default function Home() {
   });
 
   const [audioInfo, setAudioInfo] = useState<{ url: string; duration: number; name: string; blob: Blob; } | null>(null);
+  const [audioHydrated,setAudioHydrated]=useState(false);
   const [isGeneratingNarration, setIsGeneratingNarration] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   
@@ -506,11 +507,12 @@ export default function Home() {
           console.warn('Failed to restore audio URL from blob:', e);
         }
       }
-    });
+    }).then(()=>setAudioHydrated(true)).catch(e=>console.warn('Audio restore failed:',e));
   }, []);
 
   // Save audioInfo to IndexedDB whenever it changes
   useEffect(() => {
+    if(!audioHydrated)return;
     if (audioInfo) {
       idb.set('audioInfo', {
         duration: audioInfo.duration,
@@ -520,7 +522,7 @@ export default function Home() {
     } else {
       idb.delete('audioInfo');
     }
-  }, [audioInfo]);
+  }, [audioInfo,audioHydrated]);
 
   // Auto-save sync effects
   useEffect(() => {
@@ -1079,40 +1081,36 @@ export default function Home() {
   };
   
   const handleAudioUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    if(batchLock.current||isGeneratingSynopsis||isLoading)return;
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsTranscribing(true);
-    try {
-      const url = URL.createObjectURL(file);
-      const audioContext = new AudioContext();
-      const buffer = await audioContext.decodeAudioData(await file.arrayBuffer());
-      setAudioInfo({ url, duration: buffer.duration, name: file.name, blob: file });
-  
-      const audioBase64 = await blobToBase64(file);
-      const transcriptionRes = await getAI().models.generateContent({
-          model: 'gemini-3-flash-preview',
-          contents: { parts: [{ inlineData: { data: audioBase64, mimeType: file.type } }, { text: '이 오디오를 한글로 전사해줘.' }] }
-      });
-      const transcript = transcriptionRes.text;
-      if (!transcript) {
-        throw new Error("음성 변환에 실패했거나 텍스트가 비어있습니다.");
-      }
-      setGenerationConfig({
-        type: 'audio',
-        data: { transcript, duration: buffer.duration }
-      });
-      setShowGenerationSettingsModal(true);
-    } catch (err) {
-      setErrorMessage(parseError(err));
-      setShowErrorModal(true);
-    } finally {
-      setIsTranscribing(false);
-    }
-    if (e.target) e.target.value = '';
+    const file=e.target.files?.[0];e.target.value='';
+    if(!file||!audioHydrated||batchLock.current||isGeneratingSynopsis||isLoading||isTranscribing||isExportingMp4)return;
+    batchLock.current=true;setIsTranscribing(true);
+    let context:AudioContext|undefined;
+    try{
+      if(!file.size||file.size>100_000_000)throw Error('음성 파일 크기 오류(최대 100MB)');
+      context=new AudioContext();
+      const buffer=await context.decodeAudioData(await file.arrayBuffer());
+      if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('음성 길이 오류');
+      const url=URL.createObjectURL(file);
+      if(audioInfo)URL.revokeObjectURL(audioInfo.url);
+      setAudioInfo({url,duration:buffer.duration,name:file.name,blob:file});
+      // Local media attachment only. No provider call or implicit approval.
+    }catch(err){setErrorMessage(parseError(err));setShowErrorModal(true);}
+    finally{if(context)await context.close().catch(()=>{});batchLock.current=false;setIsTranscribing(false);}
   };
-
-  const handleRemoveAudio = () => { if (audioInfo) URL.revokeObjectURL(audioInfo.url); setAudioInfo(null); };
+  const handleAnalyzeAttachedAudio=async()=>{
+    if(!audioInfo||batchLock.current||isLoading||isGeneratingSynopsis||isTranscribing||isExportingMp4)return;
+    if(!window.confirm('선택한 음성 파일을 기존 Gemini API에 전송합니다. 사용 권한·한도·비용을 확인했습니까?'))return;
+    batchLock.current=true;setIsTranscribing(true);
+    try{
+      const data=await blobToBase64(audioInfo.blob);
+      const res=await getAI().models.generateContent({model:'gemini-3-flash-preview',contents:{parts:[{inlineData:{data,mimeType:audioInfo.blob.type||'audio/wav'}},{text:'이 오디오를 한글로 전사해줘.'}]}});
+      if(!res.text?.trim())throw Error('음성 변환 실패');
+      setGenerationConfig({type:'audio',data:{transcript:res.text,duration:audioInfo.duration}});
+      setShowGenerationSettingsModal(true);
+    }catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+    finally{batchLock.current=false;setIsTranscribing(false);}
+  };
+  const handleRemoveAudio=()=>{if(batchLock.current||isTranscribing||isExportingMp4)return;if(audioInfo)URL.revokeObjectURL(audioInfo.url);setAudioInfo(null);};
 
   const clearCanvas = () => {
     const canvas = canvasRef.current;
@@ -1494,99 +1492,61 @@ export default function Home() {
         return;
       }
 
-      // If audio is loaded, we record in real-time to mux the audio track with the video frames
-      const canvas = document.createElement('canvas');
-      canvas.width = currentCanvasDimensions.width;
-      canvas.height = currentCanvasDimensions.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas 2D context not available');
-
-      const imgs = await Promise.all(allFrames.map(url => new Promise<HTMLImageElement>((res, rej) => {
-        const i = new Image();
-        i.onload = () => res(i);
-        i.onerror = (err) => rej(err);
-        i.src = url;
-      })));
-
-      const stream = canvas.captureStream(30);
-      let combinedStream = stream;
-      let audioNode: HTMLAudioElement | null = null;
-      let audioCtx: AudioContext | null = null;
-
-      audioNode = new Audio(audioInfo.url);
-      audioNode.crossOrigin = "anonymous";
-      
-      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const source = audioCtx.createMediaElementSource(audioNode);
-      const dest = audioCtx.createMediaStreamDestination();
-      source.connect(dest);
-      
-      const audioTrack = dest.stream.getAudioTracks()[0];
-      if (audioTrack) {
-        combinedStream = new MediaStream([
-          ...stream.getVideoTracks(),
-          audioTrack
-        ]);
-      }
-
-      let mimeType = 'video/mp4;codecs=h264,aac';
-      let extension = 'mp4';
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'video/mp4';
-      }
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'video/webm;codecs=h264';
-      }
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'video/webm';
-        extension = 'webm';
-      }
-
-      const recorder = new MediaRecorder(combinedStream, { mimeType });
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          chunks.push(e.data);
+      // Local audio: never silently export an incomplete/silent result.
+      if(frames.some(f=>!f||(Array.isArray(f)&&!f.length)))throw Error('음성 영상은 모든 장면 이미지가 필요합니다');
+      const totalMs=frames.reduce((n,_,i)=>n+(frameDurations[i]||1000),0);
+      if(Math.abs(totalMs-audioInfo.duration*1000)>250)throw Error('장면 총길이와 음성 길이가 다릅니다 (250ms 이내로 맞추세요)');
+      const canvas=document.createElement('canvas');canvas.width=currentCanvasDimensions.width;canvas.height=currentCanvasDimensions.height;
+      const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas 2D context not available');
+      const imgs=await Promise.all(allFrames.map(url=>new Promise<HTMLImageElement>((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url;})));
+      const audioCtx=new AudioContext();
+      let stream:MediaStream|undefined,combined:MediaStream|undefined,source:AudioBufferSourceNode|undefined,recorder:MediaRecorder|undefined;
+      try{
+        await audioCtx.resume();
+        if(audioCtx.state!=='running')throw Error('음성 재생 권한을 확인하세요');
+        const buffer=await audioCtx.decodeAudioData(await audioInfo.blob.arrayBuffer());
+        if(Math.abs(totalMs-buffer.duration*1000)>250)throw Error('실제 디코딩 음성과 장면 시간 불일치');
+        const dest=audioCtx.createMediaStreamDestination();
+        source=audioCtx.createBufferSource();source.buffer=buffer;source.connect(dest);
+        ctx.drawImage(imgs[0],0,0,canvas.width,canvas.height);
+        stream=canvas.captureStream(30);
+        const track=dest.stream.getAudioTracks()[0];if(!track)throw Error('오디오 트랙 없음');
+        combined=new MediaStream([...stream.getVideoTracks(),track]);
+        const mimeType=['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+        if(!mimeType)throw Error('지원되는 영상·음성 컨테이너 없음');
+        recorder=new MediaRecorder(combined,{mimeType});
+        const chunks:Blob[]=[];
+        const done=new Promise<Blob>((resolve,reject)=>{
+          recorder!.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+          recorder!.onerror=()=>reject(Error('영상 녹화 실패'));
+          recorder!.onstop=()=>resolve(new Blob(chunks,{type:recorder!.mimeType||mimeType}));
+        });done.catch(()=>{});
+        recorder.start();const startTime=performance.now();source.start();
+        let imgIdx=0,elapsed=0;
+        for(let i=0;i<frames.length;i++){
+          const sub=Array.isArray(frames[i])?frames[i] as string[]:[frames[i] as string];
+          const dur=(frameDurations[i]||1000)/sub.length;
+          for(const _ of sub){
+            ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(imgs[imgIdx++],0,0,canvas.width,canvas.height);
+            elapsed+=dur;await new Promise(r=>setTimeout(r,Math.max(0,startTime+elapsed-performance.now())));
+          }
         }
-      };
-
-      recorder.onstop = () => {
-        const finalBlob = new Blob(chunks, { type: mimeType });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(finalBlob);
-        a.download = `animation.${extension}`;
-        a.click();
-        
-        setIsExportingMp4(false);
-        setShowExportModal(false);
-        if (audioCtx) audioCtx.close();
-      };
-
-      recorder.start();
-      
-      audioNode.currentTime = 0;
-      await audioNode.play().catch(err => console.log("Recording audio play error:", err));
-
-      let imgIdx = 0;
-      for (let i = 0; i < frames.length; i++) {
-        const f = frames[i];
-        if (!f) continue;
-        const sub = Array.isArray(f) ? f : [f];
-        const dur = (frameDurations[i] || 1000) / sub.length;
-        
-        for (const _ of sub) {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(imgs[imgIdx++], 0, 0, canvas.width, canvas.height);
-          await new Promise(r => setTimeout(r, dur));
-        }
+        if(recorder.state!=='recording')throw Error('녹화가 중단되었습니다');
+        recorder.stop();const finalBlob=await done;
+        if(!finalBlob.size)throw Error('빈 영상 출력');
+        const extension=finalBlob.type.startsWith('video/mp4')?'mp4':'webm';
+        const url=URL.createObjectURL(finalBlob);const a=document.createElement('a');a.href=url;a.download='animation.'+extension;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        setIsExportingMp4(false);setShowExportModal(false);
+      }finally{
+        if(recorder?.state==='recording')recorder.stop();
+        try{source?.stop();}catch{}
+        combined?.getTracks().forEach(t=>t.stop());stream?.getTracks().forEach(t=>t.stop());await audioCtx.close().catch(()=>{});
       }
-
-      audioNode.pause();
-      recorder.stop();
 
     } catch (e) {
       console.error(e);
       setErrorMessage(parseError(e));
+      setShowErrorModal(true);
       setIsExportingMp4(false);
     }
   };
@@ -1775,13 +1735,13 @@ export default function Home() {
           <div className="mt-3 pt-3 border-t space-y-3">
             <div className="flex items-center gap-2"><span className="text-[10px] font-bold">FPS</span><input type="range" min="1" max="24" value={fps} onChange={e => setFps(Number(e.target.value))} className="flex-grow"/><span className="text-[10px] w-4">{fps}</span></div>
             <div className="flex justify-between items-center"><div className="flex items-center gap-1"><span className="text-[10px]">시간:</span><input type="number" step="0.1" value={((frameDurations[currentFrameIndex] || 1000)/1000).toFixed(1)} onChange={e => { const v = Number(e.target.value); if(v>0){ const n = [...frameDurations]; n[currentFrameIndex] = v*1000; setFrameDurations(n); } }} className="w-10 text-[10px] border rounded p-0.5 text-center"/></div><button onClick={handleGenerateNarration} disabled={isGeneratingNarration} className="p-2 bg-white shadow rounded-full hover:scale-110 disabled:opacity-50">{isGeneratingNarration ? <LoaderCircle className="w-4 h-4 animate-spin"/> : <Sparkles className="w-4 h-4 text-blue-500"/>}</button></div>
-            {audioInfo && <div className="p-2 bg-blue-50 border rounded-lg flex items-center gap-2"><audio src={audioInfo.url} ref={audioRef} controls className="h-6 flex-grow"/><button onClick={handleRemoveAudio}><Trash2 className="w-4 h-4 text-slate-400"/></button></div>}
+            {audioInfo && <div className="p-2 bg-blue-50 border rounded-lg space-y-1"><p className="text-xs break-all">로컬 음성: {audioInfo.name} ({audioInfo.duration.toFixed(2)}초)</p><div className="flex items-center gap-2"><audio src={audioInfo.url} ref={audioRef} controls className="h-6 flex-grow"/><button onClick={handleRemoveAudio} disabled={isExportingMp4||isTranscribing}><Trash2 className="w-4 h-4 text-slate-400"/></button></div><button onClick={handleAnalyzeAttachedAudio} disabled={isTranscribing||isLoading||isExportingMp4} className="w-full text-xs border rounded p-1">Gemini로 음성 분석 (선택)</button></div>}
             <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => imageInputRef.current?.click()} className="w-full py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-2">
                     <ImageUp className="w-4 h-4"/> 이미지 업로드
                 </button>
-                <button onClick={() => audioInputRef.current?.click()} disabled={isTranscribing} className="w-full py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-2 disabled:opacity-50">
-                    {isTranscribing ? <><LoaderCircle className="w-4 h-4 animate-spin"/> 분석 중...</> : <><Music2 className="w-4 h-4"/> 음성 업로드</>}
+                <button onClick={() => audioInputRef.current?.click()} disabled={!audioHydrated||isTranscribing||isExportingMp4} className="w-full py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-2 disabled:opacity-50">
+                    {isTranscribing ? <><LoaderCircle className="w-4 h-4 animate-spin"/> 처리 중...</> : <><Music2 className="w-4 h-4"/> 로컬 음성 연결</>}
                 </button>
             </div>
             <input type="file" ref={audioInputRef} className="hidden" accept="audio/*" onChange={handleAudioUpload}/>
