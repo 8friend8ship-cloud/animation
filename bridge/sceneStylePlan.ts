@@ -42,7 +42,7 @@ export async function sha256Bytes(bytes: ArrayBuffer):Promise<string>{
 export async function sceneFingerprint(scene: {title:string;prompt:string;styleId?:string}, index:number, ratio:string):Promise<string>{
  return sha256Bytes(new TextEncoder().encode(JSON.stringify([index,ratio,scene.title,scene.prompt,scene.styleId??''])).buffer as ArrayBuffer);
 }
-export async function readBridgeImage(raw:unknown, expected:string):Promise<string>{
+export async function readBridgeImage(raw:unknown, expected:string, ratio?:'16:9'|'9:16'):Promise<string>{
  const p=raw as any;
  if(!p||p.schema!=='P14_USER_IMAGE_RESULT_V1'||p.sceneFingerprint!==expected||p.source!=='USER_SELECTED_LOCAL_FILE'||typeof p.sha256!=='string'||typeof p.dataUrl!=='string')throw Error('이미지 요청 불일치');
  const m=/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(p.dataUrl);
@@ -50,7 +50,7 @@ export async function readBridgeImage(raw:unknown, expected:string):Promise<stri
  const b=Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0));
  if(!b.length||b.length>20_000_000||await sha256Bytes(b.buffer)!==p.sha256)throw Error('이미지 SHA 불일치');
  const bitmap=await createImageBitmap(new Blob([b],{type:m[1]}));
- try{if(bitmap.width<1||bitmap.height<1||bitmap.width*bitmap.height>40_000_000)throw Error('이미지 픽셀 오류');}finally{bitmap.close();}
+ try{if(bitmap.width<1||bitmap.height<1||bitmap.width*bitmap.height>40_000_000)throw Error('이미지 픽셀 오류');if(ratio&&!matchesImageRatio(bitmap.width,bitmap.height,ratio))throw Error('이미지 비율 불일치: 원본 비율을 확인하고 다시 선택하세요');}finally{bitmap.close();}
  return p.dataUrl;
 }
 
@@ -86,8 +86,32 @@ export async function resolveImageResults(raws:unknown[], pending:ReadonlyMap<st
    if(!job||job.sceneFingerprint!==p.sceneFingerprint||job.sceneIndex!==p.sceneIndex||job.aspectRatio!==snapshot.aspectRatio||indices.has(job.sceneIndex))throw Error('만료 또는 다른 작업 결과');
    const i=job.sceneIndex, scene=snapshot.sceneData[i];
    if(!scene||snapshot.frames[i]!==null||await sceneFingerprint(scene,i,snapshot.aspectRatio)!==job.sceneFingerprint)throw Error('장면 변경 또는 기존 프레임 보호');
-   const image=await readBridgeImage({...p,schema:'P14_USER_IMAGE_RESULT_V1'},job.sceneFingerprint);
+   const image=await readBridgeImage({...p,schema:'P14_USER_IMAGE_RESULT_V1'},job.sceneFingerprint,job.aspectRatio);
    seen.add(p.jobId);indices.add(i);out.push({index:i,jobId:p.jobId,image});
  }
  return out;
+}
+
+export function matchesImageRatio(width:number,height:number,ratio:'16:9'|'9:16'):boolean{
+ const expected=ratio==='16:9'?16/9:9/16;
+ return Number.isInteger(width)&&Number.isInteger(height)&&width>0&&height>0&&Math.abs(width/height/expected-1)<=0.02;
+}
+export const P14_PENDING_KEY='animation_studio_p14_pending_jobs_v2';
+export function parsePendingImageJobs(raw:string|null):Map<string,ImageBridgeJob>{
+ const out=new Map<string,ImageBridgeJob>();
+ if(!raw)return out;
+ if(raw.length>1_000_000)throw Error('저장 작업 크기 초과');
+ const data=JSON.parse(raw);
+ if(data?.schema!=='P14_USER_IMAGE_BATCH_V2'||!Array.isArray(data.jobs)||data.jobs.length>50)throw Error('저장 작업 형식 오류');
+ const indices=new Set<number>();
+ for(const j of data.jobs){
+   if(!j||j.schema!=='P14_USER_IMAGE_JOB_V2'||typeof j.jobId!=='string'||!uuidPattern.test(j.jobId)||typeof j.sceneFingerprint!=='string'||!(/^[a-f0-9]{64}$/.test(j.sceneFingerprint))||!Number.isInteger(j.sceneIndex)||j.sceneIndex<0||j.sceneIndex>=50||!['16:9','9:16'].includes(j.aspectRatio)||typeof j.prompt!=='string'||!j.prompt.trim()||!styleById.has(j.styleId)||j.status!=='USER_ACTION_REQUIRED'||out.has(j.jobId)||indices.has(j.sceneIndex))throw Error('저장 작업 ID 또는 장면 오류');
+   out.set(j.jobId,j);indices.add(j.sceneIndex);
+ }
+ return out;
+}
+export function serializePendingImageJobs(jobs:Iterable<ImageBridgeJob>):string{
+ const value=JSON.stringify({schema:'P14_USER_IMAGE_BATCH_V2',jobs:[...jobs]});
+ parsePendingImageJobs(value);
+ return value;
 }
