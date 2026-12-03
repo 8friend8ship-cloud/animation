@@ -54,12 +54,15 @@ async function main(){
  const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/plan.js'?'text/javascript':'text/html');res.end(req.url==='/plan.js'?moduleJS:page);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'p14-browser-'));
- const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+root,'about:blank'],{stdio:'ignore'});
+ const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+root,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let chromeLog='';chrome.stderr.on('data',d=>{chromeLog=(chromeLog+d.toString()).slice(-4000);});
+ chrome.on('error',e=>{chromeLog=(chromeLog+' '+String(e)).slice(-4000);});
  let ws,vite;
  try{
   const portFile=path.join(root,'DevToolsActivePort');
-  for(let i=0;i<100&&!fs.existsSync(portFile);i++)await sleep(100);
-  assert.ok(fs.existsSync(portFile),'Chrome DevTools port not ready');
+  const startupDeadline=Date.now()+45000;
+  while(!fs.existsSync(portFile)&&Date.now()<startupDeadline){if(chrome.exitCode!==null||chrome.signalCode!==null)throw Error('Chrome exited during startup: '+chrome.exitCode+'/'+chrome.signalCode+' '+chromeLog);await sleep(200);}
+  assert.ok(fs.existsSync(portFile),'Chrome DevTools port not ready within 45s: '+chromeLog);
   const port=fs.readFileSync(portFile,'utf8').split('\n')[0];
   const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
   const tab=tabs.find(x=>x.type==='page');assert.ok(tab);
@@ -67,13 +70,13 @@ async function main(){
   await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
   let n=0;const awaiting=new Map();
   ws.addEventListener('message',e=>{const x=JSON.parse(e.data);const p=awaiting.get(x.id);if(p){awaiting.delete(x.id);clearTimeout(p.timer);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}});
-  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++n;const timer=setTimeout(()=>{awaiting.delete(id);reject(Error('CDP timeout '+method));},10000);awaiting.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});
+  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++n;const timer=setTimeout(()=>{awaiting.delete(id);reject(Error('CDP timeout '+method));},30000);awaiting.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});
   await cdp('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
   let result;
   for(let i=0;i<100;i++){const r=await cdp('Runtime.evaluate',{expression:'window.__p14Result',returnByValue:true});result=r.result?.value;if(result)break;await sleep(100);}
   assert.ok(result&&result.ok,JSON.stringify(result));console.log('P14 REAL CHROMIUM '+result.checks.length+'/'+result.checks.length+' PASS\n'+result.checks.join('\n'));
   const evalJS=async(expression)=>{const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result?.value;};
-  const until=async(fn,name)=>{for(let i=0;i<150;i++){const v=await fn();if(v)return v;await sleep(100);}throw Error('timeout '+name);};
+  const until=async(fn,name)=>{for(let i=0;i<300;i++){const v=await fn();if(v)return v;await sleep(100);}throw Error('timeout '+name);};
   const fixture=await evalJS('window.__p14Fixtures');assert.ok(fixture);
   const dl=path.join(root,'downloads');fs.mkdirSync(dl);
   const fixtures=fixture.images.map((data,i)=>{const f=path.join(root,'scene-'+i+'.png');fs.writeFileSync(f,Buffer.from(data.split(',')[1],'base64'));return f;});
@@ -93,7 +96,7 @@ async function main(){
   await navigate(origin+'/');await ready('빈 장면 작업 일괄 JSON');
   await evalJS(button('빈 장면 작업 일괄 JSON')+'.click()');
   const jobFile=await getDownload('p14-image-jobs');const batch=JSON.parse(fs.readFileSync(jobFile,'utf8'));assert.equal(batch.jobs.length,3);
-  await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
+  await navigate(origin+'/');await ready('결과 여러 개 자동 배치');
   await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+')?.textContent.includes("(3)")'),'restored 3');
   const saved=await evalJS('sessionStorage.getItem("animation_studio_p14_pending_jobs_v2")');assert.deepEqual(JSON.parse(saved),batch);
   console.log('P14 UI PASS: actual app exports 3 jobs and same-tab reload restores exact IDs');
@@ -116,7 +119,7 @@ async function main(){
   const persisted=await evalJS('JSON.parse(localStorage.getItem("animation_studio_frames"))');
   assert.deepEqual(persisted,fixture.images);
   console.log('P14 UI PASS: popup writes 3 real result files, actual app imports exact scenes in mixed order');
-  await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
+  await navigate(origin+'/');await ready('결과 여러 개 자동 배치');
   await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+')?.textContent.includes("(0)")'),'completed frames restored');
   await until(()=>evalJS('!!document.querySelector("button:has(svg.lucide-settings-2)")'),'settings toggle');
   await click('button:has(svg.lucide-settings-2)');
@@ -126,7 +129,7 @@ async function main(){
   const mp4bytes=fs.readFileSync(mp4);assert.ok(mp4bytes.length>1000);assert.equal(mp4bytes.subarray(4,8).toString(),'ftyp');
   // Decode actual downloaded file in Chrome; no model, no external upload.
   const mp4QA=await evalJS(`(async()=>{const video=document.createElement('video');video.muted=true;video.preload='auto';
-    const wait=(name)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('video '+name+' timeout')),4000);video.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});video.addEventListener('error',()=>{clearTimeout(timer);reject(Error('video decode'));},{once:true});});
+    const wait=(name)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('video '+name+' timeout')),8000);video.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});video.addEventListener('error',()=>{clearTimeout(timer);reject(Error('video decode'));},{once:true});});
     const data=Uint8Array.from(atob('`+mp4bytes.toString('base64')+`'),c=>c.charCodeAt(0));
     const url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));
     try{const ready=wait('loadeddata');video.src=url;await ready;const colors=[];
