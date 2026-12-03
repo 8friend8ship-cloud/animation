@@ -38,6 +38,11 @@ const rejects=async(fn)=>{try{await fn();return false;}catch{return true;}};
  const broken=new Uint8Array([1,2,3]);const hash=await sha256Bytes(broken.buffer);
  check('real browser rejects corrupt image even with matching SHA',await rejects(()=>resolveImageResults([{...results[0],sha256:hash,dataUrl:'data:image/png;base64,AQID'}],pending,snapshot)));
  check('no partial commit on failure',snapshot.frames.every(v=>v===null)&&pending.size===3);
+ const square=document.createElement('canvas');square.width=96;square.height=96;
+ const squareURL=square.toDataURL('image/png');const squareBytes=Uint8Array.from(atob(squareURL.split(',')[1]),c=>c.charCodeAt(0));
+ check('actual square image rejected for widescreen',await rejects(async()=>resolveImageResults([{...results[0],sha256:await sha256Bytes(squareBytes.buffer),dataUrl:squareURL}],pending,snapshot)));
+ window.__p14Fixtures={plan,images:results.map(x=>x.dataUrl),square:squareURL};
+
  window.__p14Result={ok:true,checks};
 })().catch(e=>window.__p14Result={ok:false,error:String(e),checks});
 </script></body></html>`;
@@ -50,7 +55,7 @@ async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'p14-browser-'));
  const chrome=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+root,'about:blank'],{stdio:'ignore'});
- let ws;
+ let ws,vite;
  try{
   const portFile=path.join(root,'DevToolsActivePort');
   for(let i=0;i<100&&!fs.existsSync(portFile);i++)await sleep(100);
@@ -67,6 +72,57 @@ async function main(){
   let result;
   for(let i=0;i<100;i++){const r=await cdp('Runtime.evaluate',{expression:'window.__p14Result',returnByValue:true});result=r.result?.value;if(result)break;await sleep(100);}
   assert.ok(result&&result.ok,JSON.stringify(result));console.log('P14 REAL CHROMIUM '+result.checks.length+'/'+result.checks.length+' PASS\n'+result.checks.join('\n'));
- }finally{if(ws)ws.close();chrome.kill();server.close();await sleep(200);try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
+  const evalJS=async(expression)=>{const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result?.value;};
+  const until=async(fn,name)=>{for(let i=0;i<150;i++){const v=await fn();if(v)return v;await sleep(100);}throw Error('timeout '+name);};
+  const fixture=await evalJS('window.__p14Fixtures');assert.ok(fixture);
+  const dl=path.join(root,'downloads');fs.mkdirSync(dl);
+  const fixtures=fixture.images.map((data,i)=>{const f=path.join(root,'scene-'+i+'.png');fs.writeFileSync(f,Buffer.from(data.split(',')[1],'base64'));return f;});
+  const wrong=path.join(root,'square.png');fs.writeFileSync(wrong,Buffer.from(fixture.square.split(',')[1],'base64'));
+  const navigate=async(url)=>{await cdp('Page.navigate',{url});await until(()=>evalJS('document.readyState==="complete"'),'page ready');};
+  const setFiles=async(selector,files)=>{const d=await cdp('DOM.getDocument');const q=await cdp('DOM.querySelector',{nodeId:d.root.nodeId,selector});assert.ok(q.nodeId,selector);await cdp('DOM.setFileInputFiles',{nodeId:q.nodeId,files});};
+  const click=async(selector)=>evalJS('document.querySelector('+JSON.stringify(selector)+').click()');
+  const button=txt=>'Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes('+JSON.stringify(txt)+'))';
+  const ready=txt=>until(()=>evalJS('!!('+button(txt)+')&&!('+button(txt)+').disabled'),txt);
+  const getDownload=prefix=>until(()=>{const file=fs.readdirSync(dl).find(x=>x.startsWith(prefix)&&x.endsWith('.json'));return file?path.join(dl,file):null;},prefix);
+  await cdp('Page.setDownloadBehavior',{behavior:'allow',downloadPath:dl});
+  const {createServer}=await import('vite');vite=await createServer({server:{host:'127.0.0.1',port:0,strictPort:false},logLevel:'error'});await vite.listen();
+  const origin='http://127.0.0.1:'+vite.httpServer.address().port;
+  // Seed only isolated test data, then exercise the actual built-in app UI.
+  await navigate(origin+'/extensions/p14-user-image-bridge/popup.html');
+  await evalJS('localStorage.setItem("animation_studio_sceneData",'+JSON.stringify(JSON.stringify(fixture.plan))+');localStorage.setItem("animation_studio_frames","[null,null,null]");localStorage.setItem("animation_studio_frameDurations","[3000,7000,5000]");localStorage.setItem("animation_studio_aspectRatio","16:9");');
+  await navigate(origin+'/');await ready('빈 장면 작업 일괄 JSON');
+  await evalJS(button('빈 장면 작업 일괄 JSON')+'.click()');
+  const jobFile=await getDownload('p14-image-jobs');const batch=JSON.parse(fs.readFileSync(jobFile,'utf8'));assert.equal(batch.jobs.length,3);
+  await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
+  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(3)")'),'restored 3');
+  const saved=await evalJS('sessionStorage.getItem("animation_studio_p14_pending_jobs_v2")');assert.deepEqual(JSON.parse(saved),batch);
+  console.log('P14 UI PASS: actual app exports 3 jobs and same-tab reload restores exact IDs');
+  // Use the extension popup HTML and actual handlers as a local isolated page.
+  await navigate(origin+'/extensions/p14-user-image-bridge/popup.html');
+  await setFiles('#job',[jobFile]);await until(()=>evalJS('document.querySelector("#scene").options.length===3'),'popup job load');
+  await setFiles('#image',[wrong]);await click('#save');
+  await until(()=>evalJS('document.querySelector("#status").textContent.includes("비율 불일치")'),'wrong ratio UI');
+  console.log('P14 UI PASS: actual popup rejects square image');
+  const outputs=[];
+  for(const i of [2,0,1]){
+    await evalJS('document.querySelector("#scene").value='+JSON.stringify(batch.jobs[i].jobId)+';document.querySelector("#scene").dispatchEvent(new Event("change"))');
+    await setFiles('#image',[fixtures[i]]);await click('#save');
+    outputs.push(await getDownload('p14-image-result-'+(i+1)+'-'+batch.jobs[i].jobId));
+  }
+  await navigate(origin+'/');await ready('결과 여러 개 자동 배치');
+  await setFiles('input[type="file"][multiple][accept=".json,application/json"]',outputs);
+  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(0)")'),'app import 3');
+  await until(()=>evalJS('(()=>{try{return JSON.parse(localStorage.getItem("animation_studio_frames")||"[]").filter(Boolean).length===3}catch{return false}})()'),'actual frames persisted');
+  const persisted=await evalJS('JSON.parse(localStorage.getItem("animation_studio_frames"))');
+  assert.deepEqual(persisted,fixture.images);
+  console.log('P14 UI PASS: popup writes 3 real result files, actual app imports exact scenes in mixed order');
+  await cdp('Page.reload');await ready('결과 여러 개 자동 배치');
+  await until(()=>evalJS('('+button('결과 여러 개 자동 배치')+').textContent.includes("(0)")'),'completed frames restored');
+  await setFiles('input[type="file"][multiple][accept=".json,application/json"]',[outputs[0]]);
+  await until(()=>evalJS('document.body.textContent.includes("장면 변경 또는 기존 프레임 보호")'),'duplicate protected');
+  console.log('P14 UI PASS: reload retains images and duplicate result rejected');
+  console.log('P14 APP + POPUP UI 4/4 PASS (local page, not installed Chrome extension; no provider call)');
+
+ }finally{if(ws)ws.close();chrome.kill();server.close();if(vite)await vite.close();await sleep(200);try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
