@@ -53,3 +53,41 @@ export async function readBridgeImage(raw:unknown, expected:string):Promise<stri
  try{if(bitmap.width<1||bitmap.height<1||bitmap.width*bitmap.height>40_000_000)throw Error('이미지 픽셀 오류');}finally{bitmap.close();}
  return p.dataUrl;
 }
+
+export type ImageBridgeJob = {
+ schema:'P14_USER_IMAGE_JOB_V2'; jobId:string; sceneFingerprint:string; sceneIndex:number;
+ aspectRatio:'16:9'|'9:16'; prompt:string; styleId:string; status:'USER_ACTION_REQUIRED';
+};
+type ImageBridgeScene={title:string;prompt:string;styleId?:string};
+type ImageBridgeSnapshot={sceneData:ImageBridgeScene[];frames:unknown[];aspectRatio:'16:9'|'9:16'};
+const uuidPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+export async function createImageJobs(snapshot:ImageBridgeSnapshot, stylePrompt:(id:string)=>string, newId:()=>string=()=>crypto.randomUUID()):Promise<ImageBridgeJob[]>{
+ const jobs:ImageBridgeJob[]=[];
+ for(let i=0;i<snapshot.sceneData.length;i++){
+   const s=snapshot.sceneData[i];
+   if(snapshot.frames[i]!==null||!s?.prompt?.trim()||!s.styleId||!styleById.has(s.styleId))continue;
+   const id=newId();
+   if(!uuidPattern.test(id)||jobs.some(j=>j.jobId===id))throw Error('작업 ID 오류');
+   jobs.push({schema:'P14_USER_IMAGE_JOB_V2',jobId:id,sceneFingerprint:await sceneFingerprint(s,i,snapshot.aspectRatio),
+      sceneIndex:i,aspectRatio:snapshot.aspectRatio,prompt:s.prompt+'\nStyle: '+stylePrompt(s.styleId),styleId:s.styleId,status:'USER_ACTION_REQUIRED'});
+ }
+ if(!jobs.length)throw Error('생성할 빈 장면 없음: 프롬프트와 스타일을 먼저 지정하세요');
+ if(jobs.length>50)throw Error('장면 작업 수 제한 초과');
+ return jobs;
+}
+// Validate every result before changing any frames. Never search by image order or active selection.
+export async function resolveImageResults(raws:unknown[], pending:ReadonlyMap<string,ImageBridgeJob>, snapshot:ImageBridgeSnapshot):Promise<{index:number;jobId:string;image:string}[]>{
+ if(!raws.length||raws.length>50)throw Error('결과 파일 수 오류');
+ const seen=new Set<string>(),indices=new Set<number>(),out:{index:number;jobId:string;image:string}[]=[];
+ for(const raw of raws){
+   const p=raw as any;
+   if(!p||p.schema!=='P14_USER_IMAGE_RESULT_V2'||typeof p.jobId!=='string'||!uuidPattern.test(p.jobId)||seen.has(p.jobId))throw Error('이미지 작업 ID 누락/중복');
+   const job=pending.get(p.jobId);
+   if(!job||job.sceneFingerprint!==p.sceneFingerprint||job.sceneIndex!==p.sceneIndex||job.aspectRatio!==snapshot.aspectRatio||indices.has(job.sceneIndex))throw Error('만료 또는 다른 작업 결과');
+   const i=job.sceneIndex, scene=snapshot.sceneData[i];
+   if(!scene||snapshot.frames[i]!==null||await sceneFingerprint(scene,i,snapshot.aspectRatio)!==job.sceneFingerprint)throw Error('장면 변경 또는 기존 프레임 보호');
+   const image=await readBridgeImage({...p,schema:'P14_USER_IMAGE_RESULT_V1'},job.sceneFingerprint);
+   seen.add(p.jobId);indices.add(i);out.push({index:i,jobId:p.jobId,image});
+ }
+ return out;
+}
