@@ -1498,12 +1498,13 @@ export default function Home() {
       if(Math.abs(totalMs-audioInfo.duration*1000)>250)throw Error('장면 총길이와 음성 길이가 다릅니다 (250ms 이내로 맞추세요)');
       const canvas=document.createElement('canvas');canvas.width=currentCanvasDimensions.width;canvas.height=currentCanvasDimensions.height;
       const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas 2D context not available');
-      const imgs=await Promise.all(allFrames.map(url=>new Promise<HTMLImageElement>((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url;})));
       const audioCtx=new AudioContext();
       let stream:MediaStream|undefined,combined:MediaStream|undefined,source:AudioBufferSourceNode|undefined,recorder:MediaRecorder|undefined;
       try{
-        await audioCtx.resume();
+        let resumeTimer:number|undefined;
+        try{await Promise.race([audioCtx.resume(),new Promise<never>((_,reject)=>{resumeTimer=window.setTimeout(()=>reject(Error('음성 재생 권한 대기 시간 초과: 다시 직접 클릭하세요')),5000);})]);}finally{if(resumeTimer!==undefined)window.clearTimeout(resumeTimer);}
         if(audioCtx.state!=='running')throw Error('음성 재생 권한을 확인하세요');
+        const imgs=await Promise.all(allFrames.map(url=>new Promise<HTMLImageElement>((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url;})));
         const buffer=await audioCtx.decodeAudioData(await audioInfo.blob.arrayBuffer());
         if(Math.abs(totalMs-buffer.duration*1000)>250)throw Error('실제 디코딩 음성과 장면 시간 불일치');
         const dest=audioCtx.createMediaStreamDestination();
