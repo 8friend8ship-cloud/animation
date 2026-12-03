@@ -162,17 +162,41 @@ async function main(){
   fs.unlinkSync(mp4);
   await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()',true);
   let audioVideo;try{audioVideo=await until(()=>{const x=fs.readdirSync(dl).find(x=>/^animation.*\.(mp4|webm)$/.test(x));return x?path.join(dl,x):null;},'audio video download');}catch(e){console.error('P14 AUDIO EXPORT UI DIAGNOSTIC',await evalJS('document.body.textContent.slice(-1500)'));throw e;}
-  const probe=spawnSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',audioVideo],{encoding:'utf8',timeout:20000});
-  assert.equal(probe.status,0,probe.stderr||String(probe.error));
-  const meta=JSON.parse(probe.stdout);const audio=meta.streams.find(s=>s.codec_type==='audio'),video=meta.streams.find(s=>s.codec_type==='video');
-  assert.ok(audio&&video,JSON.stringify(meta));assert.equal(video.width,960);assert.equal(video.height,540);
-  const duration=Number(meta.format.duration);assert.ok(Math.abs(duration-15)<0.5,JSON.stringify(meta.format));
-  const decoded=spawnSync('ffmpeg',['-v','error','-i',audioVideo,'-map','0:a:0','-ac','1','-ar','16000','-f','s16le','-'],{timeout:20000,maxBuffer:2000000});
-  assert.equal(decoded.status,0,decoded.stderr?.toString());const pcm=decoded.stdout;assert.ok(pcm.length>=rate*2*14);
-  const powers=[];
-  for(const seconds of [1,5,12]){let total=0;for(let i=seconds*rate;i<(seconds+1)*rate;i++){const val=pcm.readInt16LE(i*2);total+=val*val;}powers.push(Math.sqrt(total/rate));}
-  assert.ok(powers.every(x=>x>1000),JSON.stringify(powers));
-  console.log('P14 AUDIO PASS: real A/V container, duration, non-silent 3 sample regions '+JSON.stringify({file:path.basename(audioVideo),duration,video:video.codec_name,audio:audio.codec_name,width:video.width,height:video.height,rms:powers.map(Math.round),bytes:fs.statSync(audioVideo).size}));
+  // Verify actual downloaded bytes using Chrome's own media decoders.
+  // The verify runner does not provide ffprobe/ffmpeg; no skipped audio checks.
+  const avBytes=fs.readFileSync(audioVideo),ext=path.extname(audioVideo);
+  assert.ok(avBytes.length>1000);
+  if(ext==='.mp4')assert.equal(avBytes.subarray(4,8).toString(),'ftyp');
+  else{assert.equal(ext,'.webm');assert.equal(avBytes.subarray(0,4).toString('hex'),'1a45dfa3');}
+  const avQA=await evalJS(`(async()=>{
+    const raw=Uint8Array.from(atob('`+avBytes.toString('base64')+`'),c=>c.charCodeAt(0));
+    const context=new OfflineAudioContext(1,16000*16,16000);
+    const decoded=await context.decodeAudioData(raw.buffer.slice(0));
+    const channel=decoded.getChannelData(0), rate=decoded.sampleRate;
+    const regions=[1,5,12].map(sec=>{
+      let total=0,cross=0;const start=Math.round(sec*rate),end=start+rate;
+      if(end>channel.length)throw Error('missing audio region '+sec);
+      for(let i=start;i<end;i++){const v=channel[i];total+=v*v;if(i>start&&channel[i-1]<=0&&v>0)cross++;}
+      return {rms:Math.sqrt(total/rate),hz:cross};
+    });
+    const video=document.createElement('video');video.muted=true;video.preload='auto';
+    const url=URL.createObjectURL(new Blob([raw],{type:'`+(ext==='.mp4'?'video/mp4':'video/webm')+`'}));
+    const wait=name=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(Error('AV '+name+' timeout')),6000);video.addEventListener(name,()=>{clearTimeout(t);res();},{once:true});video.addEventListener('error',()=>{clearTimeout(t);rej(Error('AV video decode'));},{once:true});});
+    try{const loaded=wait('loadeddata');video.src=url;await loaded;const colors=[];
+      const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;const ctx=canvas.getContext('2d');
+      for(const time of [1,5,12]){const seek=wait('seeked');video.currentTime=time;await seek;ctx.drawImage(video,0,0,1,1);colors.push(Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3));}
+      return {duration:decoded.duration,videoDuration:Number.isFinite(video.duration)?video.duration:null,width:video.videoWidth,height:video.videoHeight,regions,colors};
+    }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}
+  })()`);
+  assert.ok(Math.abs(avQA.duration-15)<0.5,JSON.stringify(avQA));
+  if(avQA.videoDuration!==null)assert.ok(Math.abs(avQA.videoDuration-15)<0.5,JSON.stringify(avQA));
+  assert.equal(avQA.width,960);assert.equal(avQA.height,540);
+  for(let i=0;i<3;i++){
+    assert.ok(avQA.regions[i].rms>0.03,JSON.stringify(avQA));
+    assert.ok(Math.abs(avQA.regions[i].hz-[440,660,880][i])<30,JSON.stringify(avQA));
+    assert.ok(avQA.colors[i][i]>Math.max(...avQA.colors[i].filter((_,j)=>i!==j))+50,JSON.stringify(avQA));
+  }
+  console.log('P14 AUDIO PASS: downloaded A/V decoded by Chrome, three matched tone/color regions '+JSON.stringify({file:path.basename(audioVideo),...avQA,bytes:avBytes.length}));
   console.log('P14 LOCAL AUDIO UI 2/2 PASS (synthetic signal only, no persona/provider)');
 
 
