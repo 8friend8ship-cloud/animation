@@ -198,6 +198,28 @@ async function main(){
   }
   console.log('P14 AUDIO PASS: downloaded A/V decoded by Chrome, three matched tone/color regions '+JSON.stringify({file:path.basename(audioVideo),...avQA,bytes:avBytes.length}));
   console.log('P14 LOCAL AUDIO UI 2/2 PASS (synthetic signal only, no persona/provider)');
+  // New origin, empty review project. Never reset existing project or production data.
+  const reviewOrigin=origin.replace('127.0.0.1','localhost');
+  await navigate(reviewOrigin+'/');await ready('검수 프로젝트 가져오기');
+  const review={schema:'P14_REVIEW_PROJECT_V1',status:'REVIEW_ONLY',publicRelease:false,sourceKind:'GPT_IMAGE_NATIVE_GENERATED_SHEET_DERIVED',sourceSha256:'a'.repeat(64),aspectRatio:'16:9',totalDurationMs:15000,scenes:fixture.plan.map((p,i)=>({...p,sceneIndex:i,sha256:require('node:crypto').createHash('sha256').update(Buffer.from(fixture.images[i].split(',')[1],'base64')).digest('hex'),dataUrl:fixture.images[i]}))};
+  const bad=JSON.parse(JSON.stringify(review));bad.scenes[2].sha256='0'.repeat(64);
+  const badFile=path.join(root,'bad-review.json'),goodFile=path.join(root,'good-review.json');
+  fs.writeFileSync(badFile,JSON.stringify(bad));fs.writeFileSync(goodFile,JSON.stringify(review));
+  await evalJS('window.confirm=()=>true');
+  await setFiles('input[data-p14-review-project="true"]',[badFile]);
+  await until(()=>evalJS('document.body.textContent.includes("이미지 SHA 불일치")'),'review corrupted image blocked');
+  await evalJS('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="닫기").click()');
+  await ready('검수 프로젝트 가져오기');
+  await setFiles('input[data-p14-review-project="true"]',[goodFile]);
+  await until(()=>evalJS('(()=>{try{return JSON.parse(localStorage.getItem("animation_studio_frames")||"[]").filter(Boolean).length===3}catch{return false}})()'),'review project persists frames');
+  assert.deepEqual(await evalJS('JSON.parse(localStorage.getItem("animation_studio_frames"))'),fixture.images);
+  await until(()=>evalJS('JSON.parse(localStorage.getItem("animation_studio_frameDurations")||"[]").join(",")==="3000,7000,5000"'),'review duration');
+  assert.equal(await evalJS('('+button('검수 프로젝트 가져오기')+').disabled'),true);
+  await navigate(reviewOrigin+'/');await ready('결과 여러 개 자동 배치');
+  await until(()=>evalJS('document.querySelectorAll("input[placeholder=\'제목...\']").length===3'),'review scene restoration');
+  assert.equal(await evalJS('('+button('검수 프로젝트 가져오기')+').disabled'),true);
+  console.log('P14 REVIEW PROJECT UI 3/3 PASS: corrupt reject, valid image/duration import, existing project protection after reload (fixture only)');
+
 
 
  }finally{if(ws)ws.close();chrome.kill();server.close();if(vite)await vite.close();await sleep(200);try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
