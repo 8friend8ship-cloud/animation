@@ -75,7 +75,7 @@ async function main(){
   let result;
   for(let i=0;i<100;i++){const r=await cdp('Runtime.evaluate',{expression:'window.__p14Result',returnByValue:true});result=r.result?.value;if(result)break;await sleep(100);}
   assert.ok(result&&result.ok,JSON.stringify(result));console.log('P14 REAL CHROMIUM '+result.checks.length+'/'+result.checks.length+' PASS\n'+result.checks.join('\n'));
-  const evalJS=async(expression)=>{const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result?.value;};
+  const evalJS=async(expression,userGesture=false)=>{const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result?.value;};
   const until=async(fn,name)=>{for(let i=0;i<300;i++){const v=await fn();if(v)return v;await sleep(100);}throw Error('timeout '+name);};
   const fixture=await evalJS('window.__p14Fixtures');assert.ok(fixture);
   const dl=path.join(root,'downloads');fs.mkdirSync(dl);
@@ -160,8 +160,8 @@ async function main(){
   await click('button:has(svg.lucide-settings-2)');
   await ready('콘텐츠 내보내기');await evalJS(button('콘텐츠 내보내기')+'.click()');
   fs.unlinkSync(mp4);
-  await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()');
-  const audioVideo=await until(()=>{const x=fs.readdirSync(dl).find(x=>/^animation.*\.(mp4|webm)$/.test(x));return x?path.join(dl,x):null;},'audio video download');
+  await ready('MP4 동영상 다운로드');await evalJS(button('MP4 동영상 다운로드')+'.click()',true);
+  let audioVideo;try{audioVideo=await until(()=>{const x=fs.readdirSync(dl).find(x=>/^animation.*\.(mp4|webm)$/.test(x));return x?path.join(dl,x):null;},'audio video download');}catch(e){console.error('P14 AUDIO EXPORT UI DIAGNOSTIC',await evalJS('document.body.textContent.slice(-1500)'));throw e;}
   const probe=spawnSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',audioVideo],{encoding:'utf8',timeout:20000});
   assert.equal(probe.status,0,probe.stderr||String(probe.error));
   const meta=JSON.parse(probe.stdout);const audio=meta.streams.find(s=>s.codec_type==='audio'),video=meta.streams.find(s=>s.codec_type==='video');
