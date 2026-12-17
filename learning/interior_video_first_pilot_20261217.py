@@ -25,6 +25,12 @@ def run(args):
         raise RuntimeError(p.stderr.decode("utf-8", "replace")[-3000:])
     return p.stdout
 
+def font_at(path, size):
+    try:
+        return ImageFont.truetype(path, size, index=1)
+    except OSError:
+        return ImageFont.truetype(path, size, index=0)
+
 def overlay(path, width, height, scene, font_path, vertical):
     if not scene.get("title"):
         return False
@@ -38,11 +44,11 @@ def overlay(path, width, height, scene, font_path, vertical):
     draw = ImageDraw.Draw(im)
     x = 48 if vertical else 72
     base = int(height * (0.765 if vertical else 0.77))
-    small = ImageFont.truetype(font_path, 20 if vertical else 17, index=1)
+    small = font_at(font_path, 20 if vertical else 17)
     size = (53 if scene.get("hero") else 42) if vertical else (52 if scene.get("hero") else 39)
     max_width = width - x - (100 if vertical else 70)
     while True:
-        font = ImageFont.truetype(font_path, size, index=1)
+        font = font_at(font_path, size)
         if draw.textlength(scene["title"], font=font) <= max_width or size <= 24:
             break
         size -= 1
@@ -66,7 +72,7 @@ def marker_image(path, label, font_path):
     d.arc(box((5,49,23,67)), 25, 325, fill=gold, width=2*scale)
     d.line(box((14,58,36,24,49,24)), fill=ink, width=4*scale, joint="curve")
     d.line(box((14,58,36,24,49,24)), fill=gold, width=2*scale, joint="curve")
-    font = ImageFont.truetype(font_path, 22*scale, index=1)
+    font = font_at(font_path, 22*scale)
     d.text(box((53,8)), label, font=font, fill=(250,247,237,255),
            stroke_width=2*scale, stroke_fill=ink)
     im.resize((170,82), Image.Resampling.LANCZOS).save(path)
@@ -168,7 +174,7 @@ def render(manifest, base, out, font, profile):
             run(args)
             parts.append(dest)
         concat = tmp / "concat.txt"
-        concat.write_text("".join("file '"+str(p)+"'\n" for p in parts),encoding="utf-8")
+        concat.write_text("".join("file '"+p.as_posix()+"'\n" for p in parts),encoding="utf-8")
         wav = tmp / "original_sound.wav"
         original_sound(wav, sum(frames)/FPS, profile)
         run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),
