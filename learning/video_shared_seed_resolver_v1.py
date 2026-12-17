@@ -23,6 +23,36 @@ def load_index(root):
     j=json.loads(p.read_bytes())
     if j.get("schema")!="video_shared_seed_index_v1" or not isinstance(j.get("entries"),dict):raise ValueError("INDEX_SCHEMA")
     return j
+
+# Optional reference analysis. Plugin reports and captions retain distinct evidence
+# states. This validates a candidate only and never grants release permission.
+REFERENCE_PLATFORMS={"YOUTUBE_LONG","YOUTUBE_LONGFORM","YOUTUBE_SHORTS","INSTAGRAM_REELS","THREADS","NAVER_CLIP","TIKTOK"}
+REFERENCE_STATES={"PLUGIN_REPORTED","CAPTION_REVIEWED","DIRECT_MEDIA_REVIEWED","HYPOTHESIS","NOT_AVAILABLE"}
+def validate_youtube_reference(r):
+    def text(v):return isinstance(v,str) and bool(v.strip()) and len(v)<=500
+    def check(c):
+        if not c:raise ValueError("YOUTUBE_REFERENCE_INVALID")
+    check(isinstance(r,dict) and set(r)<={"schema","source_key","analysis_id","rights","limitations","evidence","adaptation"})
+    check(r.get("schema")=="youtube_reference_learning_v1" and isinstance(r.get("source_key"),str) and re.fullmatch(r"YouTube:[A-Za-z0-9_-]{11}",r["source_key"]))
+    check(isinstance(r.get("analysis_id"),str) and ID.fullmatch(r["analysis_id"]) and r.get("rights")=="ABSTRACT_ONLY" and text(r.get("limitations")))
+    ev=r.get("evidence")
+    check(isinstance(ev,list) and 0<len(ev)<=100)
+    for e in ev:
+        check(isinstance(e,dict) and set(e)<={"dimension","state","start_seconds","note"})
+        check(isinstance(e.get("dimension"),str) and e["dimension"] in DIMS and isinstance(e.get("state"),str) and e["state"] in REFERENCE_STATES and text(e.get("note")))
+        t=e.get("start_seconds")
+        check("start_seconds" in e and (t is None or (type(t) in (int,float) and __import__("math").isfinite(t) and t>=0)))
+        if e["state"] in {"PLUGIN_REPORTED","CAPTION_REVIEWED","DIRECT_MEDIA_REVIEWED"}:check(t is not None)
+    check(any(e["state"] in {"PLUGIN_REPORTED","CAPTION_REVIEWED","DIRECT_MEDIA_REVIEWED"} for e in ev))
+    a=r.get("adaptation")
+    if a is not None:
+        check(isinstance(a,dict) and set(a)<={"original_evidence_id","platform_plans"} and text(a.get("original_evidence_id")))
+        plans=a.get("platform_plans")
+        check(isinstance(plans,dict))
+        for k,p in plans.items():
+            check(k in REFERENCE_PLATFORMS and isinstance(p,dict) and set(p)<={"hook","story","visuals","ending"} and all(text(p.get(f)) for f in ("hook","story","visuals","ending")))
+    return r
+
 def validate(j):
     assert j["schema"]=="video_shared_seed_analysis_v1"
     assert ID.fullmatch(j["analysis_id"]) and type(j["analysis_version"]) is int and j["analysis_version"]>=1
@@ -37,6 +67,7 @@ def validate(j):
     assert len(o)==20 and {x["dimension"] for x in o}==DIMS
     assert all(x["state"] in STATES and all(x.get(k) for k in ("evidence_ref","timecode_or_evidence_type","usage_condition","avoid_condition","rights","observation")) for x in o)
     assert set(j["views"])==VIEWS and all(isinstance(v,list) and set(v)<=DIMS and len(v)==len(set(v)) for v in j["views"].values())
+    if "youtube_reference_learning" in j:validate_youtube_reference(j["youtube_reference_learning"])
     return j
 def immutable_write(path,b):
     if path.is_symlink():raise ValueError("SYMLINK")
@@ -99,6 +130,7 @@ def lookup(args,root=ROOT):
         j=validate(json.loads(b))
         if (j["analysis_id"],j["analysis_version"],j["source_key"])!=(aid,v,rec["source_key"]):return hold("RECORD_MISMATCH")
         out={k:j[k] for k in ("analysis_id","analysis_version","source_key","source_sha256","rights","state","summary","memo","keywords","usage_description","recommendations","template_id_version","first_unfinished")}
+        if "youtube_reference_learning" in j:out["youtube_reference_learning"]=validate_youtube_reference(j["youtube_reference_learning"])
         out.update(status="PASS_READONLY_SNAPSHOT_NOT_CONSUMER_ACK",consumer=consumer,snapshot_sha256=h,observations=[x for x in j["observations"] if x["dimension"] in j["views"][consumer]],consumer_ack="NOT_RUN",may_publish=False,live_sheet_refresh=False)
         return out
     except Exception:return hold("SNAPSHOT_OR_INDEX_INVALID")
