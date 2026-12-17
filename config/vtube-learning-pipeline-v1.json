@@ -46,6 +46,16 @@
     "QA_RESULT",
     "RESEED_SUCCESS_ONLY"
   ],
+  "youtubeReferenceLearning": {
+    "schema": "youtube_reference_learning_v1",
+    "resolver": "learning/video_shared_seed_resolver_v1.py",
+    "input": "youtube_reference_learning",
+    "evidenceStates": ["PLUGIN_REPORTED", "CAPTION_REVIEWED", "DIRECT_MEDIA_REVIEWED", "HYPOTHESIS", "NOT_AVAILABLE"],
+    "rights": "ABSTRACT_ONLY",
+    "platformPlans": ["YOUTUBE_LONG", "YOUTUBE_LONGFORM", "YOUTUBE_SHORTS", "INSTAGRAM_REELS", "THREADS", "NAVER_CLIP", "TIKTOK"],
+    "rule": "Reuse validated observations and adapt the narrative to original evidence. Record evidence type and timecode. A plugin summary is not direct media QA. Keep approved persona and voice locks and existing release gates.",
+    "runtime": "CANDIDATE_BRANCH_ONLY"
+  },
   "queens": {
     "keep": [
       "source lineage",
