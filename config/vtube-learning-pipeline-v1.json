@@ -50,9 +50,23 @@
     "schema": "youtube_reference_learning_v1",
     "resolver": "learning/video_shared_seed_resolver_v1.py",
     "input": "youtube_reference_learning",
-    "evidenceStates": ["PLUGIN_REPORTED", "CAPTION_REVIEWED", "DIRECT_MEDIA_REVIEWED", "HYPOTHESIS", "NOT_AVAILABLE"],
+    "evidenceStates": [
+      "PLUGIN_REPORTED",
+      "CAPTION_REVIEWED",
+      "DIRECT_MEDIA_REVIEWED",
+      "HYPOTHESIS",
+      "NOT_AVAILABLE"
+    ],
     "rights": "ABSTRACT_ONLY",
-    "platformPlans": ["YOUTUBE_LONG", "YOUTUBE_LONGFORM", "YOUTUBE_SHORTS", "INSTAGRAM_REELS", "THREADS", "NAVER_CLIP", "TIKTOK"],
+    "platformPlans": [
+      "YOUTUBE_LONG",
+      "YOUTUBE_LONGFORM",
+      "YOUTUBE_SHORTS",
+      "INSTAGRAM_REELS",
+      "THREADS",
+      "NAVER_CLIP",
+      "TIKTOK"
+    ],
     "rule": "Reuse validated observations and adapt the narrative to original evidence. Record evidence type and timecode. A plugin summary is not direct media QA. Keep approved persona and voice locks and existing release gates.",
     "runtime": "CANDIDATE_BRANCH_ONLY"
   },
@@ -132,8 +146,55 @@
     "retest": "Same-condition x2 after a state-changing fix."
   },
   "series": {
-    "inherit": ["PERSONA_ID", "STYLE_ID", "VOICE_SEED_ID", "EDIT_TEMPLATE_ID", "PLATFORM_PROFILE"],
-    "vary": ["TOPIC", "HOOK", "SCENE_CONTENT", "CTA_VARIANT"],
+    "inherit": [
+      "PERSONA_ID",
+      "STYLE_ID",
+      "VOICE_SEED_ID",
+      "EDIT_TEMPLATE_ID",
+      "PLATFORM_PROFILE"
+    ],
+    "vary": [
+      "TOPIC",
+      "HOOK",
+      "SCENE_CONTENT",
+      "CTA_VARIANT"
+    ],
     "rule": "Series continuation reuses verified seeds and records episode-to-episode continuity deltas."
+  },
+  "interiorVideoFirst": {
+    "schema": "interior_video_first_v1",
+    "scope": "New P06 interior video render requests",
+    "runtime": "CANDIDATE_BRANCH_ONLY",
+    "queueGuard": "VTubeVideoTemplateBridge validates interiorVideoPlan before any queue write for P06 or INTERIOR_VIDEO_FIRST. Existing production queue and public release gates remain unchanged.",
+    "research": "For each production day search current public videos, reuse existing learning records where applicable, record source, observation state, technique and original adaptation. Captions alone cannot establish camera or motion.",
+    "sourcePolicy": "Prefer verified owned or licensed site footage and issue photos. Label still camera moves and original 3D truthfully. Do not reuse third-party frames or music without rights. Never invent defects or before/after pairs.",
+    "sceneFields": [
+      "startMs",
+      "endMs",
+      "assetId",
+      "purpose",
+      "motion",
+      "camera",
+      "styleId",
+      "direction",
+      "learningIds"
+    ],
+    "assetFields": [
+      "id",
+      "uri",
+      "sha256",
+      "kind",
+      "usage",
+      "rightsEvidence"
+    ],
+    "platforms": {
+      "YOUTUBE_LONG": "10 minutes or longer, develop a full visual story",
+      "YOUTUBE_SHORTS": "Vertical 60–120 seconds by default, re-edit hook and pacing",
+      "INSTAGRAM_REELS": "Vertical visual-first edit",
+      "THREADS": "Native conversational context with an adapted clip",
+      "NAVER_CLIP": "Vertical native clip with concise context",
+      "TIKTOK": "Vertical cut with a visual opening"
+    },
+    "review": "Structural checks cannot verify visual quality or rights. Review actual intermediate and final videos via Drive, obtain final owner approval for each style, then use existing publishing and receipt gates."
   }
 }
