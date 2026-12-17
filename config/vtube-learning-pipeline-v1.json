@@ -196,5 +196,28 @@
       "TIKTOK": "Vertical cut with a visual opening"
     },
     "review": "Structural checks cannot verify visual quality or rights. Review actual intermediate and final videos via Drive, obtain final owner approval for each style, then use existing publishing and receipt gates."
+  },
+  "creativeDirection": {
+    "schema": "original_visual_story_direction_v1",
+    "state": "CANDIDATE_BRANCH_ONLY",
+    "scope": "Future writing and video plans across projects. Existing project release contracts and approvals remain in force.",
+    "writing": [
+      "Start with a real reader question and verifiable original evidence.",
+      "Show observations, choices, reasons, limitations and a practical check.",
+      "Use the existing relationship, service and story-circle guidance where applicable. Never invent first-person history."
+    ],
+    "video": [
+      "Plan shots and movement before adapting copy.",
+      "Use owned or licensed real process and problem images when verified. Label illustrative 3D and simulated scenes clearly.",
+      "Select a style and camera movement for each scene. Vary framing, light, focus and rhythm with purpose.",
+      "Keep writing, long-form and each short platform independently edited. Reject slides made only from blog text."
+    ],
+    "learning": [
+      "Search current references each production day and compare with existing learning records.",
+      "Record the source, timecodes, observed techniques, evidence status and original application. Captions and plugin reports do not establish direct visual review.",
+      "Use abstract techniques only. Verify media rights and do not copy source footage, music or scripts."
+    ],
+    "voice": "Use the user-requested 08 voice only where the specific production and publication route is authorized and cost-safe. Hold voice synthesis when unverified.",
+    "approval": "Provide actual intermediate and final video playback links for each style. Final owner approval and existing platform release gates are required before promotion or publication."
   }
 }
