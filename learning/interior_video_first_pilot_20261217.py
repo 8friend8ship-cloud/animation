@@ -82,11 +82,16 @@ def track_expression(points, axis, extent, anchor, limit):
         expr = f"if(lt(t,{t1:.3f}),{segment},{expr})"
     return f"max(0,min({limit},if(lt(t,{vals[0][0]:.3f}),{vals[0][1]:.3f},{expr})))"
 
-def original_sound(path, seconds):
+def original_sound(path, seconds, profile="wide"):
     rate = 48000
     n = int(seconds * rate)
     mix = np.zeros((n, 2), dtype=np.float32)
     chords = [(50,57,60,64),(53,60,64,69),(55,62,65,70),(48,55,60,64)]
+    bar_seconds = {"instagram": 4.5, "threads": 3.8, "naver_clip": 4.2, "tiktok": 3.5}.get(profile, 4)
+    if profile == "instagram":
+        chords = [(53,60,64,69),(48,55,60,64),(50,57,60,65),(55,62,65,70)]
+    elif profile == "tiktok":
+        chords = [(50,57,60,65),(48,55,60,64),(46,53,57,62),(48,55,60,64)]
     def add(note, at, length, gain, pan):
         i = int(at * rate)
         if i >= n: return
@@ -98,11 +103,11 @@ def original_sound(path, seconds):
                 + .09*np.sin(2*np.pi*freq*3.01*t)) * env * gain
         mix[i:i+count,0] += tone * (1-pan*.35)
         mix[i:i+count,1] += tone * (1+pan*.35)
-    for bar in range(math.ceil(seconds/4)):
+    for bar in range(math.ceil(seconds/bar_seconds)):
         chord = chords[bar % len(chords)]
-        add(chord[0]-12, bar*4, 3.7, .028, 0)
+        add(chord[0]-12, bar*bar_seconds, bar_seconds*.92, .028, 0)
         for j, k in enumerate((1,2,3,2)):
-            add(chord[k]+12, bar*4+j*.85+.12, 2.1, .026 if j else .035, (-1)**j*.7)
+            add(chord[k]+12, bar*bar_seconds+j*bar_seconds*.21+.12, 2.1, .026 if j else .035, (-1)**j*.7)
     fade = np.ones(n, dtype=np.float32)
     count = min(int(rate*1.5), n//2)
     fade[:count] = np.linspace(0,1,count)
@@ -113,10 +118,12 @@ def original_sound(path, seconds):
     wavfile.write(path, rate, (mix*32767).astype(np.int16))
 
 def render(manifest, base, out, font, profile):
-    vertical = profile == "vertical"
+    vertical = profile != "wide"
     width, height = (720,1280) if vertical else (1280,720)
     scenes = manifest["profiles"][profile]
     if not scenes: raise ValueError("empty scenes")
+    frames = [round(float(s.get("durationSec", 6))*FPS) for s in scenes]
+    if any(f < FPS*2 or f > FRAMES for f in frames): raise ValueError("scene duration")
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="p06_render_", dir=out.parent) as tmp:
         tmp = Path(tmp)
@@ -130,12 +137,13 @@ def render(manifest, base, out, font, profile):
             args = ["ffmpeg","-hide_banner","-loglevel","error","-y","-threads","4","-i",str(src)]
             filters = ["[0:v]fps=24,tpad=stop_mode=clone:stop_duration=0.2,setsar=1,"
                        "eq=gamma=1.06:contrast=1.01:saturation=1.02[base]"]
+            seconds = frames[i]/FPS
             last = "base"
             input_index = 1
             if has:
                 args += ["-loop","1","-framerate",str(FPS),"-i",str(png)]
                 filters += [f"[{input_index}:v]format=rgba,fade=t=in:st=0.18:d=0.35:alpha=1,"
-                            "fade=t=out:st=4.25:d=0.5:alpha=1[title]",
+                            f"fade=t=out:st={max(.7,seconds-.95):.3f}:d=0.5:alpha=1[title]",
                             "[base][title]overlay=x=0:y='if(lt(t,0.8),14*(1-t/0.8),0)':shortest=1[titled]"]
                 last = "titled"
                 input_index += 1
@@ -144,7 +152,7 @@ def render(manifest, base, out, font, profile):
                 mark = tmp / ("marker_%02d.png" % i)
                 marker_image(mark,callout["label"],font)
                 args += ["-loop","1","-framerate",str(FPS),"-i",str(mark)]
-                start, end = callout["start"], callout["end"]
+                start, end = callout["start"], min(callout["end"], seconds-.1)
                 if not 0 <= start < end <= 6 or end-start < 0.6: raise ValueError("callout time")
                 x = track_expression(callout["points"],"x",width,14,width-170)
                 y = track_expression(callout["points"],"y",height,58,height-82)
@@ -154,7 +162,7 @@ def render(manifest, base, out, font, profile):
                 last = "marked"
             filters += [f"[{last}]format=yuv420p[v]"]
             args += ["-filter_complex_threads","2","-filter_complex",";".join(filters),"-map","[v]"]
-            args += ["-an","-frames:v",str(FRAMES),"-c:v","libx264","-threads","4",
+            args += ["-an","-frames:v",str(frames[i]),"-c:v","libx264","-threads","4",
                      "-preset","veryfast","-crf","20","-pix_fmt","yuv420p",
                      "-movflags","+faststart",str(dest)]
             run(args)
@@ -162,18 +170,18 @@ def render(manifest, base, out, font, profile):
         concat = tmp / "concat.txt"
         concat.write_text("".join("file '"+str(p)+"'\n" for p in parts),encoding="utf-8")
         wav = tmp / "original_sound.wav"
-        original_sound(wav, len(parts)*FRAMES/FPS)
+        original_sound(wav, sum(frames)/FPS, profile)
         run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),
              "-i",str(wav),"-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","160k",
              "-shortest","-movflags","+faststart",str(out)])
-    return {"file":out.name,"sha256":sha(out),"profile":profile,"seconds":len(scenes)*FRAMES/FPS,
+    return {"file":out.name,"sha256":sha(out),"profile":profile,"seconds":sum(frames)/FPS,
             "status":"PRIVATE_REVIEW_ONLY","voice":"NONE","sound":"ORIGINAL_SYNTHETIC_NONVOICE"}
 
 if __name__ == "__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--manifest",required=True)
     p.add_argument("--font",required=True)
-    p.add_argument("--profile",choices=["wide","vertical"],required=True)
+    p.add_argument("--profile",choices=["wide","vertical","instagram","threads","naver_clip","tiktok"],required=True)
     p.add_argument("--output",required=True)
     a=p.parse_args()
     source=Path(a.manifest).resolve()
