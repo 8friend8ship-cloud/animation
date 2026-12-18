@@ -3,6 +3,12 @@
 export type Rect = { x:number; y:number; w:number; h:number };
 export type MotionId = 'TALK_NEUTRAL' | 'TALK_HIP' |
   'EXPLAIN_BOTH' | 'PRESENT_ONE' | 'EMPHASIS_WIDE';
+export type RigRole = 'TORSO'|'NECK'|'HEAD'|'UPPER_ARM_L'|'FOREARM_L'|'HAND_L'|
+  'UPPER_ARM_R'|'FOREARM_R'|'HAND_R';
+export type PresenterRig = {
+  version:'SINGLE_FK_V2'; actorId:string;
+  joints:Array<{role:RigRole; parent:RigRole|null; actorId:string}>;
+};
 export type PresenterInput = {
   sceneId:string; duration:number; mode:'PREVIEW'|'PRODUCTION';
   persona:{id:string; revision:string; status:'CANDIDATE'|'APPROVED'};
@@ -14,7 +20,22 @@ export type PresenterInput = {
   cues:Array<{start:number; end:number; motionId:MotionId; targetId?:string}>;
   layout:{width:number; height:number; presenter:Rect; protectedAreas:Rect[]; targets:Record<string,Rect>};
   renderer:'LOCAL_2D'|'ADOBE_CHARACTER_ANIMATOR'; adobeOwnerReady?:boolean;
+  rig?:PresenterRig;
 };
+const PARENT:Record<RigRole,RigRole|null> = {
+  TORSO:null, NECK:'TORSO', HEAD:'NECK', UPPER_ARM_L:'TORSO', FOREARM_L:'UPPER_ARM_L',
+  HAND_L:'FOREARM_L', UPPER_ARM_R:'TORSO', FOREARM_R:'UPPER_ARM_R', HAND_R:'FOREARM_R',
+};
+export function validSingleRig(r:PresenterRig|undefined, actorId:string):boolean {
+  if (!r || r.version!=='SINGLE_FK_V2' || r.actorId!==actorId || !Array.isArray(r.joints) ||
+      r.joints.length!==Object.keys(PARENT).length) return false;
+  const seen=new Set<string>();
+  return r.joints.every(j=>{
+    if (!j || !Object.hasOwn(PARENT,j.role) || seen.has(j.role) ||
+        j.actorId!==actorId || j.parent!==PARENT[j.role]) return false;
+    seen.add(j.role); return true;
+  });
+}
 const PRIORITY:Record<MotionId,number> = {
   TALK_NEUTRAL:50, TALK_HIP:100,
   EXPLAIN_BOTH:70, PRESENT_ONE:80, EMPHASIS_WIDE:90,
@@ -63,6 +84,8 @@ export function buildPresenterOverlayPlan(i:PresenterInput) {
       errors.push('PRESENT_TARGET_REQUIRED');
   }
   if (!['LOCAL_2D','ADOBE_CHARACTER_ANIMATOR'].includes(i.renderer)) errors.push('INVALID_RENDERER');
+  if (i.renderer==='LOCAL_2D' && !validSingleRig(i.rig,i.persona.id))
+    errors.push('SINGLE_CONNECTED_RIG_REQUIRED');
   if (i.renderer==='ADOBE_CHARACTER_ANIMATOR' && i.adobeOwnerReady!==true) errors.push('ADOBE_OWNER_ADAPTER_UNVERIFIED');
   if (errors.length) return {schema:'PRESENTER_OVERLAY_V1' as const,status:'HOLD' as const,errors:[...new Set(errors)],plan:null};
   let quietSince:number|undefined;
@@ -80,6 +103,7 @@ export function buildPresenterOverlayPlan(i:PresenterInput) {
       targetId:motion==='PRESENT_ONE' ? cue?.targetId : undefined};
   });
   return {schema:'PRESENTER_OVERLAY_V1' as const,status:i.mode==='PREVIEW'?'REVIEW_ONLY' as const:'OWNER_HANDOFF_READY' as const,
-    errors:[],plan:{sceneId:i.sceneId,persona:{...i.persona},voice:{...i.voice},motionPack:{...i.motionPack},renderer:i.renderer,
+    errors:[],plan:{sceneId:i.sceneId,persona:{...i.persona},voice:{...i.voice},motionPack:{...i.motionPack},
+      rig:i.rig,renderer:i.renderer,
       duration:i.duration,alignment:i.alignment,layout:i.layout,frames,execution:'NOT_STARTED' as const}};
 }
