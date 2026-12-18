@@ -1,0 +1,1213 @@
+{
+  "schema": "animation-style-sequence-qa/1",
+  "date": "2026-12-18",
+  "source": {
+    "repository": "8friend8ship-cloud/animation",
+    "commit": "3085acb07a176d6c45d9bf674e8026a79b9eaa5f",
+    "path": "config/animation-style-unified-registry-v2.json",
+    "blob": "f2ee4b6cc846a6de35fce3aaab4b4535a88baaf8"
+  },
+  "scope": "Read-only audit snapshot. Style suggestions are proposed methods, not verified renders. Existing promotion states are preserved.",
+  "counts": {
+    "registry": 49,
+    "priorityGroupSizes": [
+      6,
+      6,
+      7,
+      10,
+      12,
+      8
+    ],
+    "directReferenceStyles": 10,
+    "anyPointerStyles": 20,
+    "stylesWithCurrentOutputCheck": 6,
+    "productionPromotions": 0,
+    "newSyntheticPreviewVideos": 12,
+    "stylesFullyPromotedThisRun": 0
+  },
+  "outputEvidence": {
+    "WHITEBOARD_LIVE_DRAW": {
+      "scope": "technical synthetic preview; no approved hand, audio or live consumer",
+      "files": [
+        {
+          "driveId": "1pTzJ3t0BMX08mgmaRyaX4KMEH4WMymzT",
+          "sha256": "d7f828053ff690537766b70def482731456e961dea3cb24f95e9b0697e7df34b",
+          "video": "1920x1080 30fps 485 frames no audio"
+        },
+        {
+          "driveId": "1qAm0dsOEKCtthSU1riiqj546oba0Cmck",
+          "sha256": "4488554b0c52f5aecff6b9dad65c08622fcf9260f63c742b5389fe6b12b41170",
+          "video": "1920x1080 30fps 459 frames no audio"
+        }
+      ],
+      "checks": [
+        "full decode",
+        "sampled visual inspection"
+      ],
+      "state": "TECHNICAL_PREVIEW_RECHECKED",
+      "candidate": {
+        "code": "qa/style01_hand_preview.py",
+        "codeSha256": "a81ae7f519bbdf512a0a13c454f10e20beb792647317d10e3f8adff66b73df4c",
+        "handSource": "vendor/srt-whiteboard-animation/assets/drawing-hand.png",
+        "handSourceCommit": "696a7243c0e6ffb6827676e539c2ca5ebae2bf6b",
+        "handSha256": "978ee3ca979e0bf3f0b6187926828c30464adafbb0a6bbb61c9dbe327d3bfd61",
+        "license": "MIT (vendor repository license); illustration contains visible lettering",
+        "outputs": [
+          {
+            "fixture": "window",
+            "sha256": "4b1046ae74ef7d4d2a59d7b4a7f5fbdcad4a880d991561b742509d9f4a278bcf",
+            "frames": 434,
+            "sampledHandChecks": [
+              {
+                "frame": 65,
+                "mode": "DRAW",
+                "meanOpaquePixelError": 3.439
+              },
+              {
+                "frame": 173,
+                "mode": "DRAW",
+                "meanOpaquePixelError": 3.198
+              },
+              {
+                "frame": 303,
+                "mode": "DRAW",
+                "meanOpaquePixelError": 3.102
+              }
+            ],
+            "status": "PASS"
+          },
+          {
+            "fixture": "room",
+            "sha256": "b354683a9c95de3838bab6a3c3417d6a7bc4f99db387bcacc7034c4c6f72e446",
+            "frames": 377,
+            "sampledHandChecks": [
+              {
+                "frame": 56,
+                "mode": "DRAW",
+                "meanOpaquePixelError": 3.177
+              },
+              {
+                "frame": 150,
+                "mode": "DRAW",
+                "meanOpaquePixelError": 2.887
+              },
+              {
+                "frame": 263,
+                "mode": "DRAW",
+                "meanOpaquePixelError": 3.415
+              }
+            ],
+            "status": "PASS"
+          }
+        ],
+        "checks": [
+          "2 encoded 1080p renders fully decoded",
+          "6 sampled decoded hand placement checks",
+          "stroke persistence and contact tests"
+        ],
+        "state": "REVIEW_ONLY"
+      }
+    },
+    "SKETCH": {
+      "scope": "related persona sketch historical outputs and new independent SKETCH synthetic preview; different scopes",
+      "files": [
+        {
+          "driveId": "1lvkxghv0IJIPaJ7tRvV1i6enlfwP49hL",
+          "sha256": "0b2a2c0feda8fb6cf6dac245b22cd57d8fdfd6f22a5e9756f9b54b41b355200b"
+        },
+        {
+          "driveId": "1-ZmGIXdI2oIRrSuj0qGr67hBHU4liI1h",
+          "sha256": "e02720a40fa96c6cef6202e14a558c43008b43e9103aadf7914d9afea7efa943"
+        }
+      ],
+      "historicalChecks": [
+        "full decode",
+        "audio stream and volume",
+        "sampled visual inspection"
+      ],
+      "candidate": {
+        "code": "config/style02-sketch-candidate.py",
+        "tests": "tests/test_style02_sketch_candidate.py",
+        "sourceSha256": "5d6f368ea028c7cc005bf0bb9b5a45e9081a80f2c0df33dd49d1cd5f1229ee5b",
+        "outputs": [
+          {
+            "file": "cup.mp4",
+            "sha256": "3aedc4bf9891ab24126f50227817c0fd0d2d4373d2fb71d167f84f3f2b2a23eb",
+            "width": 1280,
+            "height": 720,
+            "fps": "30/1",
+            "frames": "453",
+            "duration": 15.1,
+            "audio": false,
+            "decode": "PASS"
+          },
+          {
+            "file": "leaf.mp4",
+            "sha256": "1a7152c43b8383a84d4156e2b45b49779cfdee529ad560f5fe8789c1eea4089b",
+            "width": 1280,
+            "height": 720,
+            "fps": "30/1",
+            "frames": "401",
+            "duration": 13.366667,
+            "audio": false,
+            "decode": "PASS"
+          }
+        ],
+        "checks": [
+          "5 unit tests",
+          "2 independent synthetic renders",
+          "full decode",
+          "sampled visual inspection"
+        ],
+        "state": "REVIEW_ONLY"
+      },
+      "state": "CANDIDATE_RENDER_REVIEW_ONLY"
+    },
+    "WATERCOLOR": {
+      "scope": "related historical architecture watercolor; no independent new watercolor renderer verified",
+      "files": [
+        {
+          "driveId": "1XThX2e6EmeRsAmmZTytzVRZhLC0977QF",
+          "sha256": "703afb48e15a43c06d328dbb9f1c88bc0ccb7afcfc47d0e3c24b2b648202c18a"
+        },
+        {
+          "driveId": "1JNvXkOGveWof2PowWXqys10wW7cf8bc1",
+          "sha256": "28f799deacc1bca084a378ad3598c5444665d308a829f13eff531c5fa4d20860"
+        }
+      ],
+      "checks": [
+        "full decode",
+        "audio stream and volume",
+        "sampled visual inspection"
+      ],
+      "state": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "candidate": {
+        "code": "qa/style_watercolor_preview.py",
+        "codeSha256": "87e510eeb2ffb534468757a8a90faef0e0b1c92ce4a87c98b1cae3e6b118d0bb",
+        "outputs": [
+          {
+            "fixture": "botanical",
+            "frames": 180,
+            "fps": 30,
+            "resolution": [
+              1280,
+              720
+            ],
+            "sha256": "49346b02f54be405e3bdae4b9350efe623b654a06e0a552672c800ae9cb413f2",
+            "decode": "PASS",
+            "audio": false,
+            "status": "REVIEW_ONLY"
+          },
+          {
+            "fixture": "landscape",
+            "frames": 180,
+            "fps": 30,
+            "resolution": [
+              1280,
+              720
+            ],
+            "sha256": "11f368ed9355d3099112bf23066287257c303631bb76aeb753911fc36be0df7b",
+            "decode": "PASS",
+            "audio": false,
+            "status": "REVIEW_ONLY"
+          }
+        ],
+        "checks": [
+          "two 720p encoded renders fully decoded",
+          "sampled decoded visual inspection"
+        ],
+        "state": "REVIEW_ONLY"
+      }
+    },
+    "BLUE_TIE": {
+      "scope": "Existing picker art; repaired malformed base64 and rectangle attributes in a review-only Home.tsx candidate",
+      "source": "Home.tsx at 3085acb07a176d6c45d9bf674e8026a79b9eaa5f",
+      "sourceBlob": "ffc0da003780f91ae1e0799e3ee703e4247130fe",
+      "candidateCodeSha256": "9fd909b8692b852f5811b7ee5fcbf3a4b9dc6e7181bade9382a4e44183d1db71",
+      "repair": "Removed two invalid base64 characters and normalized the rectangle height; inferred repair. Original blue head and red tie colors retained.",
+      "outputs": [
+        {
+          "style": "BLUE_TIE",
+          "topic": "cup",
+          "frames": 156,
+          "fps": 30,
+          "resolution": [
+            960,
+            540
+          ],
+          "sha256": "5f264a49115d937b5fa858f24b2de9269723624fcc9d849bc77c74a1a7c6c19f",
+          "decode": "PASS",
+          "audio": false,
+          "status": "REVIEW_ONLY"
+        },
+        {
+          "style": "BLUE_TIE",
+          "topic": "blocks",
+          "frames": 156,
+          "fps": 30,
+          "resolution": [
+            960,
+            540
+          ],
+          "sha256": "1100d80f9f698a5a03b790fd3424da408ac0199eab6d8f091947ce948ceebe26",
+          "decode": "PASS",
+          "audio": false,
+          "status": "REVIEW_ONLY"
+        }
+      ],
+      "checks": [
+        "SVG parsing",
+        "two 540p encoded renders fully decoded",
+        "sampled decoded visual inspection"
+      ],
+      "state": "CANDIDATE_RENDER_REVIEW_ONLY"
+    },
+    "RED_TIE_TEDDY": {
+      "scope": "Original teddy picker art has no red tie; preview adds a separately composited tie from the blue-tie art",
+      "outputs": [
+        {
+          "style": "RED_TIE_TEDDY",
+          "topic": "cup",
+          "frames": 156,
+          "fps": 30,
+          "resolution": [
+            960,
+            540
+          ],
+          "sha256": "0fb4345a13fece165fa9a1c11e08d9ed913082271ba926e22838c2d88aff6912",
+          "decode": "PASS",
+          "audio": false,
+          "status": "REVIEW_ONLY"
+        },
+        {
+          "style": "RED_TIE_TEDDY",
+          "topic": "blocks",
+          "frames": 156,
+          "fps": 30,
+          "resolution": [
+            960,
+            540
+          ],
+          "sha256": "3d85b4fced3c38703c2fe4002914ef3c146dd3ee781410dd85029cb04b19e98a",
+          "decode": "PASS",
+          "audio": false,
+          "status": "REVIEW_ONLY"
+        }
+      ],
+      "checks": [
+        "SVG parsing",
+        "two 540p encoded renders fully decoded",
+        "sampled decoded visual inspection"
+      ],
+      "state": "CANDIDATE_RENDER_REVIEW_ONLY"
+    },
+    "MIXED_MEDIA": {
+      "candidate": {
+        "code": "qa/style_mixed_media_preview.py",
+        "codeSha256": "9d2c7eb8a1c8921b70130950cd8e6dfb793cd82e6e007e6b0c6f7f146aac8252",
+        "outputs": [
+          {
+            "fixture": "brick",
+            "frames": 165,
+            "fps": 30,
+            "resolution": [
+              1280,
+              720
+            ],
+            "audio": false,
+            "sha256": "2c83c341bebc83cb32b79a0eb7ee9d60859bcc318716b3d5f5f0e006f1257768",
+            "decode": "PASS",
+            "status": "REVIEW_ONLY"
+          },
+          {
+            "fixture": "coffee",
+            "frames": 165,
+            "fps": 30,
+            "resolution": [
+              1280,
+              720
+            ],
+            "audio": false,
+            "sha256": "e49b97905ae01734e2c8062aad1fee73c7d7a548d8b25a6143b37a4ce0f6c5de",
+            "decode": "PASS",
+            "status": "REVIEW_ONLY"
+          }
+        ],
+        "checks": [
+          "two 720p encoded renders fully decoded",
+          "sampled decoded visual inspection"
+        ],
+        "state": "REVIEW_ONLY"
+      },
+      "state": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "scope": "CC0 brick and coffee photos with time-aligned drawn annotations; original scene rights and video footage not verified",
+      "sourceManifest": "qa/mixed_media_sources.json"
+    }
+  },
+  "styles": [
+    {
+      "priorityGroup": 1,
+      "orderInGroup": 1,
+      "styleId": "WHITEBOARD_LIVE_DRAW",
+      "nameKo": "손그림 설명형",
+      "registryStatus": "CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-u6XAPnuFjJc"
+      ],
+      "relatedTemplateIds": [
+        "T1-WHITEBOARD-STROKE",
+        "T1-WHITEBOARD-CHARACTER-BUILD"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-WHITEBOARD",
+        "MVQ-20260908-WBCHAR"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "의미 단위에 맞춰 선을 누적하고 펜 접점과 완성선을 유지한다",
+      "focusCheck": "실제 손 자산과 음성·자막 동기",
+      "nextAction": "review motion, composition, voice/subtitles and existing consumer integration before promotion",
+      "currentRuntimeState": "TECHNICAL_PREVIEW_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 1,
+      "orderInGroup": 2,
+      "styleId": "SKETCH",
+      "nameKo": "스케치",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-H10rQoSg41c"
+      ],
+      "relatedTemplateIds": [
+        "T1-PERSONA-REAL-TO-SKETCH-EXPLAINER"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-PSK"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "윤곽에서 세부선과 명암으로 연필선을 쌓는다",
+      "focusCheck": "명암의 자연스러움과 획 밀도",
+      "nextAction": "review motion, composition, voice/subtitles and existing consumer integration before promotion",
+      "currentRuntimeState": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 1,
+      "orderInGroup": 3,
+      "styleId": "BLUE_TIE",
+      "nameKo": "블루 타이",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "기존 파란 머리·빨간 넥타이 캐릭터의 몸짓과 시선을 장면별로 연결한다",
+      "focusCheck": "복구된 SVG 원형과 캐릭터 동작의 연속성",
+      "nextAction": "review motion, composition, voice/subtitles and existing consumer integration before promotion",
+      "currentRuntimeState": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 1,
+      "orderInGroup": 4,
+      "styleId": "RED_TIE_TEDDY",
+      "nameKo": "레드타이 테디",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "동일한 테디 캐릭터의 표정과 소품 반응으로 이야기를 전개한다",
+      "focusCheck": "캐릭터 형태·색상 일관성",
+      "nextAction": "review motion, composition, voice/subtitles and existing consumer integration before promotion",
+      "currentRuntimeState": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 1,
+      "orderInGroup": 5,
+      "styleId": "WATERCOLOR",
+      "nameKo": "수채화",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-U6f1GdRkpfw"
+      ],
+      "relatedTemplateIds": [
+        "T1-ARCHITECTURE-WATERCOLOR-PROJECT-SEQUENCE"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-AWC"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "색 번짐과 여백을 살리고 장면마다 같은 팔레트를 유지한다",
+      "focusCheck": "기존 건축 수채화와 독립 주제의 시각 차이",
+      "nextAction": "review motion, composition, voice/subtitles and existing consumer integration before promotion",
+      "currentRuntimeState": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 1,
+      "orderInGroup": 6,
+      "styleId": "MIXED_MEDIA",
+      "nameKo": "믹스드 미디어",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "실사 근거와 그래픽을 같은 동작·시점으로 이어 붙인다",
+      "focusCheck": "실사 권리와 합성 경계",
+      "nextAction": "review motion, composition, voice/subtitles and existing consumer integration before promotion",
+      "currentRuntimeState": "CANDIDATE_RENDER_REVIEW_ONLY",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 2,
+      "orderInGroup": 1,
+      "styleId": "THREE_D_RENDER",
+      "nameKo": "3D 렌더",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "공간·광원·카메라가 이어지는 3D 장면을 설계한다",
+      "focusCheck": "Dot 담당 경로와 실제 GPU 실행권",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 2,
+      "orderInGroup": 2,
+      "styleId": "INTERIOR_WALKTHROUGH",
+      "nameKo": "인테리어 공간 워크스루",
+      "registryStatus": "CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-INTERIOR-CINEMATIC-TWO-STAGE-PUSHIN"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-CINPUSH"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "카메라 이동으로 공간의 깊이와 동선을 보여준다",
+      "focusCheck": "공간 치수·시점 일관성",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 2,
+      "orderInGroup": 3,
+      "styleId": "INTERIOR_DESIGN_TO_REALITY",
+      "nameKo": "설계도→완성공간",
+      "registryStatus": "CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-INTERIOR-PLAN-TO-REAL-TRANSFORM"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-INTTRANS"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "설계와 시공 결과를 같은 시점으로 비교한다",
+      "focusCheck": "실제 시공 증거와 도면 정합",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 2,
+      "orderInGroup": 4,
+      "styleId": "INTERIOR_STORE_SHOWCASE",
+      "nameKo": "상업공간 쇼케이스",
+      "registryStatus": "CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-INTERIOR-STORE-PROOF-CAROUSEL"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-STOREPROOF"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "매장 동선과 제품 디테일을 공간 안에서 보여준다",
+      "focusCheck": "제품·공간 권리와 스케일",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 2,
+      "orderInGroup": 5,
+      "styleId": "PHOTO_PARALLAX",
+      "nameKo": "포토 패럴랙스",
+      "registryStatus": "ACTIVE_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [
+        "ANIM-20260817-004"
+      ],
+      "sceneMethodSuggestion": "사진의 전경·중경·배경을 분리해 절제된 시차를 준다",
+      "focusCheck": "가려진 영역과 가장자리 왜곡",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 2,
+      "orderInGroup": 6,
+      "styleId": "HYBRID_TIMELINE",
+      "nameKo": "하이브리드 타임라인",
+      "registryStatus": "ACTIVE_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [
+        "ANIM-20260817-004"
+      ],
+      "sceneMethodSuggestion": "씬의 의미에 따라 사진·영상·그래픽을 시간축에 결합한다",
+      "focusCheck": "프레임 경계와 오디오 연속",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 1,
+      "styleId": "STICK_FIGURE",
+      "nameKo": "막대인간",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "단순한 인체 선으로 행동의 준비·동작·마무리를 보여준다",
+      "focusCheck": "관절 위치와 동작의 가독성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 2,
+      "styleId": "CARTOON",
+      "nameKo": "카툰",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "캐릭터 표정·실루엣·과장 동작으로 상황을 전개한다",
+      "focusCheck": "캐릭터 연속성과 움직임",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 3,
+      "styleId": "ANIME",
+      "nameKo": "애니메이션",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "장면의 시선·포즈·동작 간격으로 감정을 전달한다",
+      "focusCheck": "원본 캐릭터와 프레임 연속",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 4,
+      "styleId": "MOTION_COMIC",
+      "nameKo": "모션 코믹",
+      "registryStatus": "ACTIVE_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [
+        "ANIM-20260817-004"
+      ],
+      "sceneMethodSuggestion": "패널 안 인물과 배경을 분리해 시선 순서대로 움직인다",
+      "focusCheck": "패널 가독성과 시차",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 5,
+      "styleId": "CHILD_DRAWING",
+      "nameKo": "아이가 그린 그림",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "어린이 그림의 색과 비정형 윤곽을 일관되게 움직인다",
+      "focusCheck": "형태 변형과 가독성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 6,
+      "styleId": "GHIBLI_LIKE",
+      "nameKo": "지브리풍",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "손그림 배경의 빛·색·인물 동작을 독창적으로 구성한다",
+      "focusCheck": "기존 작품·캐릭터와의 유사성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 3,
+      "orderInGroup": 7,
+      "styleId": "PIXEL_ART",
+      "nameKo": "픽셀아트",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-ugV6cLgwomo"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "격자와 제한된 색상으로 동작 프레임을 연결한다",
+      "focusCheck": "정수 픽셀 배율과 잔상",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 1,
+      "styleId": "PAPER_CUTOUT",
+      "nameKo": "페이퍼 컷아웃",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-sdxE53o2WrU"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "겹친 종이 조각을 관절과 그림자로 움직인다",
+      "focusCheck": "종이 두께와 경계",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 2,
+      "styleId": "COLLAGE",
+      "nameKo": "콜라주",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-TRAVEL-REGION-SIGNATURE-COLLAGE"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260909-TRC"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "잘라낸 요소를 주제별로 배치하고 층을 전환한다",
+      "focusCheck": "소스별 권리와 시선 흐름",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 3,
+      "styleId": "CLAY",
+      "nameKo": "클레이",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-E5t_DXgZmFM"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "점토의 형태 변화와 스톱모션 리듬을 유지한다",
+      "focusCheck": "형태·조명 연속",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 4,
+      "styleId": "ORIGAMI",
+      "nameKo": "종이접기",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-OPbBFwTdF-c"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "접힘 선과 면이 단계별로 바뀌는 과정을 보여준다",
+      "focusCheck": "접힘 순서와 종이 앞뒷면",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 5,
+      "styleId": "LOW_POLY",
+      "nameKo": "로우 폴리",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-tMiqe2lkF00"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "다각형 면과 광원 변화로 입체를 읽히게 한다",
+      "focusCheck": "면의 깜빡임과 공간 연속",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 6,
+      "styleId": "BLACK_WHITE_COMIC",
+      "nameKo": "흑백 만화",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "흑백 명암과 패널 구도로 동작을 전달한다",
+      "focusCheck": "명암 대비와 패널 순서",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 7,
+      "styleId": "OIL_PAINT",
+      "nameKo": "유화",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "붓결과 두꺼운 색층의 변화를 장면에 맞춘다",
+      "focusCheck": "질감의 프레임 간 떨림",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 8,
+      "styleId": "WOODBLOCK_PRINT",
+      "nameKo": "판화",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "목판의 제한색과 겹침 위치를 유지한다",
+      "focusCheck": "색판 정렬과 판화 질감",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 9,
+      "styleId": "POP_ART",
+      "nameKo": "팝아트",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "강한 색면과 반복 패턴으로 핵심 대상을 강조한다",
+      "focusCheck": "과한 반복과 자막 대비",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 4,
+      "orderInGroup": 10,
+      "styleId": "CHALKBOARD",
+      "nameKo": "칠판 낙서",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "분필 흔적과 지우기·재작성 과정을 연속해서 보여준다",
+      "focusCheck": "분필 가루와 선 가독성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 1,
+      "styleId": "KINETIC_TEXT",
+      "nameKo": "키네틱 타이포",
+      "registryStatus": "ACTIVE_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-H1NYrn_qZII"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "말의 강세와 뜻에 맞춰 핵심 단어를 움직인다",
+      "focusCheck": "읽기 시간과 자막 중복",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 2,
+      "styleId": "NOTEBOOKLM_EDU",
+      "nameKo": "NotebookLM 교육 슬라이드형",
+      "registryStatus": "NEW_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "근거 문서의 핵심 개념을 그림과 짧은 문구로 연결한다",
+      "focusCheck": "근거 출처와 내용 충실성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 3,
+      "styleId": "PRESENTATION_PDF",
+      "nameKo": "프레젠테이션/PDF 요약형",
+      "registryStatus": "NEW_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "페이지의 핵심 도형과 수치를 의미 순서대로 보여준다",
+      "focusCheck": "원문 정합과 작은 글씨",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 4,
+      "styleId": "DOCS_SHEETS_DATA",
+      "nameKo": "Docs/Sheets 데이터형",
+      "registryStatus": "NEW_CANDIDATE",
+      "directReferences": [
+        "MVQ-20261126-jbkSRLYSojo"
+      ],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "표의 변화와 수치를 실제 데이터 축에 맞춰 표현한다",
+      "focusCheck": "수치·단위·축 정합",
+      "nextAction": "inspect actual reference frames and rights; verify reusable renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 5,
+      "styleId": "DIAGRAM",
+      "nameKo": "다이어그램",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-AGENT-SKILL-DISCOVERY-ORCHESTRATION-PROOF"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260909-AS"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "관계와 흐름을 연결선과 노드 순서로 보여준다",
+      "focusCheck": "연결 방향과 라벨",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 6,
+      "styleId": "PICTOGRAM",
+      "nameKo": "픽토그램",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "일관된 아이콘으로 행동과 대상을 구분한다",
+      "focusCheck": "아이콘 뜻과 접근성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 7,
+      "styleId": "ISOTYPE",
+      "nameKo": "아이소타입",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "동일 단위의 그림 수량으로 수치를 비교한다",
+      "focusCheck": "수량 단위와 반올림",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 8,
+      "styleId": "SAFETY_SIGN",
+      "nameKo": "세이프티 사인",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "표준 의미가 분명한 경고 표시를 상황에 맞춰 제시한다",
+      "focusCheck": "표지 의미와 색상",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 9,
+      "styleId": "FLAT_ILLUSTRATION",
+      "nameKo": "플랫 일러스트",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "평면 색면과 짧은 이동으로 개념을 설명한다",
+      "focusCheck": "색상 체계와 층 순서",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 10,
+      "styleId": "VECTOR_ICON",
+      "nameKo": "벡터 아이콘",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "벡터 아이콘의 의미를 유지하며 상태를 전환한다",
+      "focusCheck": "획 두께와 정렬",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 11,
+      "styleId": "CORPORATE",
+      "nameKo": "코퍼레이트",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "절제된 그래픽과 실제 수치로 브랜드 설명을 연결한다",
+      "focusCheck": "브랜드 지침과 증거",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 5,
+      "orderInGroup": 12,
+      "styleId": "MINIMALISM",
+      "nameKo": "미니멀리즘",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "핵심 대상만 남기고 여백과 움직임을 조절한다",
+      "focusCheck": "정보 누락과 대비",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 1,
+      "styleId": "COOKING_CHARACTER_REAL",
+      "nameKo": "캐릭터+실사 요리",
+      "registryStatus": "CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-COOKING-SCENE",
+        "T1-COOKING-CHARACTER-ACTION"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-COOKING",
+        "MVQ-20260908-COOKACT"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "실제 조리 과정과 캐릭터 반응의 순서를 맞춘다",
+      "focusCheck": "조리 단계와 캐릭터 일관",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 2,
+      "styleId": "DAILY_MEDITATION_SITCOM",
+      "nameKo": "일상묵상 가벼운 시트콤",
+      "registryStatus": "CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [
+        "T1-SITCOM-STORY"
+      ],
+      "relatedQueensIds": [
+        "MVQ-20260908-SITCOM"
+      ],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "일상 장면의 상황과 반응을 대화 리듬에 맞춘다",
+      "focusCheck": "대사·표정·장소 연속",
+      "nextAction": "inspect referenced outputs and verify style-specific visual method",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 3,
+      "styleId": "FLOW_CINEMATIC",
+      "nameKo": "Flow 시네마틱",
+      "registryStatus": "ACTIVE_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "조명과 카메라 움직임을 장면별 감정에 연결한다",
+      "focusCheck": "생성 경로 권한과 숏 간 연속",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 4,
+      "styleId": "FILM_NOIR",
+      "nameKo": "필름 누아르",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "명암과 그림자 방향으로 장면의 긴장을 만든다",
+      "focusCheck": "인물 윤곽과 조명 연속",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 5,
+      "styleId": "CYBERPUNK",
+      "nameKo": "사이버펑크",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "네온 광원과 공간 동선을 구분해 보여준다",
+      "focusCheck": "색 과포화와 공간 일관",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 6,
+      "styleId": "STICKER",
+      "nameKo": "스티커",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "짧은 스티커 반응을 장면 행동에 연결한다",
+      "focusCheck": "가림과 사용 권리",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 7,
+      "styleId": "RANSOM_NOTE",
+      "nameKo": "랜섬 노트",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "잘라 붙인 글자 질감을 읽을 수 있는 범위로 사용한다",
+      "focusCheck": "글자 가독성과 소스 권리",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    },
+    {
+      "priorityGroup": 6,
+      "orderInGroup": 8,
+      "styleId": "NEON",
+      "nameKo": "네온",
+      "registryStatus": "RESTORED_CANDIDATE",
+      "directReferences": [],
+      "relatedTemplateIds": [],
+      "relatedQueensIds": [],
+      "historicalProductionIds": [],
+      "sceneMethodSuggestion": "광원의 선과 반사를 장면 깊이에 맞춰 움직인다",
+      "focusCheck": "밝기 변화와 화면 가독성",
+      "nextAction": "check existing owner resources for usable references and renderer",
+      "currentRuntimeState": "NOT_RECHECKED",
+      "productionPromotion": "UNCHANGED"
+    }
+  ],
+  "limits": [
+    "Sampled frames do not prove continuous visual quality.",
+    "Historical T1 promotion is not new verification of a unified style.",
+    "No audio listening or speech synchronization was verified.",
+    "No live consumer ACK, provider call, GPU launch or publication.",
+    "New previews are technical samples with no voice; independent production visual review remains open.",
+    "The illustrated hand is an existing vendor asset with visible lettering; its wrist can end inside the frame.",
+    "The character previews use simple original picker art; they do not establish production-quality acting.",
+    "The mixed-media samples use still photographs, not live-action footage."
+  ]
+}
