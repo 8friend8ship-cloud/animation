@@ -1,3 +1,5 @@
+import { buildAnimationMediaRequests, type AnimationMediaScene, type AnimationMediaLineage } from './mediaHandoff';
+
 export const STORYBOARD_BRIDGE_SCHEMA = 'HD_STORYBOARD_BRIDGE_V1' as const;
 
 export interface StoryboardBridgeScene {
@@ -22,6 +24,7 @@ export interface StoryboardBridgeScene {
   endFrameRef?: string;
   approved: boolean;
   revision?: number;
+  media?: AnimationMediaScene['media'];
 }
 
 export interface StoryboardBridgeDocument {
@@ -55,6 +58,8 @@ export function buildStoryboardBridgeDocument(input: Omit<StoryboardBridgeDocume
     bridgeMode: 'OPTIONAL_HANDOFF',
     createdAt: new Date().toISOString(),
     ...input,
+    metadata:{ ...input.metadata, mediaRequests:buildAnimationMediaRequests(input.projectId, input.scenes,
+      input.metadata?.mediaLineage as AnimationMediaLineage | undefined) },
   };
 }
 
@@ -85,3 +90,4 @@ export function downloadStoryboardBridgeJson(doc: StoryboardBridgeDocument): voi
   anchor.remove();
   URL.revokeObjectURL(url);
 }
+

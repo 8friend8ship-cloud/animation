@@ -1,3 +1,5 @@
+export { buildAnimationMediaRequests } from './mediaHandoff';
+
 export type AnimationEngine = 'INTERNAL' | 'LOCAL_FREE' | 'FLOW' | 'VEO' | 'UNREAL' | 'METAHUMAN' | 'PAID_API';
 
 export interface EngineRouteContext {
@@ -67,3 +69,5 @@ export const QC_SCORE_FIELDS = [
   'frame',
   'continuity',
 ] as const;
+
+
