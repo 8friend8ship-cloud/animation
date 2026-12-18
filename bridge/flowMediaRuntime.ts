@@ -1,8 +1,9 @@
+import type { MediaScope } from './flowOwnerClient';
 // Browser boundary for the same HD_MEDIA_PIPELINE_V1 owner used by V-tube.
 // A host must register the actual owner and source lineage before work can run.
 export type FlowWork = {
   purpose:string; sceneIndex:number; prompt:string; aspectRatio:'16:9'|'9:16';
-  references:string[]; output:'IMAGE'|'VIDEO'; durationSeconds?:number;
+  references:string[]; output:'IMAGE'|'VIDEO'; durationSeconds?:number; scope?:MediaScope;
 };
 export type FlowOwnerContext = {
   projectId:string; taskId:string; nodeId:string; sceneId:string; sourceSha256:string; styleId:string;

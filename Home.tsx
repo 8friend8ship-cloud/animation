@@ -8,6 +8,7 @@ import {GoogleGenAI, Modality, Type} from '@google/genai';
 import GIF from 'gif.js';
 import JSZip from 'jszip';
 import {createBrowserH264MP4Encoder} from './bridge/h264BrowserEncoder';
+import {stableMediaSource,type MediaScope} from './bridge/flowOwnerClient';
 import {requestAnimationFlow, sampleFlowVideo} from './bridge/flowMediaRuntime';
 import {
   ArrowLeft,
@@ -262,7 +263,14 @@ const ANIMATION_STYLES: { name: string; prompt: string; icon: React.ElementType;
 
 type AspectRatio = '16:9' | '9:16';
 type ActiveTool = 'pen' | 'eraser' | 'ai-eraser' | 'pan';
-type SynopsisScene = { title: string; prompt: string };
+type SynopsisScene = { id?:string; title: string; prompt: string };
+const newMediaScene=(title='',prompt=''):SynopsisScene=>({id:crypto.randomUUID(),title,prompt});
+const normalizeMediaScenes=(scenes:SynopsisScene[])=>scenes.length?scenes.map((s,i)=>({...s,id:s.id||'frame-'+i})):[newMediaScene()];
+const loadMediaProjectId=()=>{
+  try {const key='animation_studio_media_project_id',old=localStorage.getItem(key);
+    if(old)return old;const id=crypto.randomUUID();localStorage.setItem(key,id);return id;}
+  catch {return '';}
+};
 type ViewMode = 'timeline' | 'editor';
 type GenerationConfig = { type: 'audio' | 'script'; data: any };
 
@@ -321,6 +329,7 @@ function createWavBlob(pcmData: Uint8Array, sampleRate: number, numChannels: num
 }
 
 export default function Home() {
+  const [mediaProjectId,setMediaProjectId]=useState(loadMediaProjectId);
   const [viewMode, setViewMode] = useState<ViewMode>('timeline');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -354,9 +363,9 @@ export default function Home() {
   const [sceneData, setSceneData] = useState<SynopsisScene[]>(() => {
     try {
       const saved = localStorage.getItem('animation_studio_sceneData');
-      return saved ? JSON.parse(saved) : [];
+      return normalizeMediaScenes(saved ? JSON.parse(saved) : [newMediaScene()]);
     } catch {
-      return [];
+      return [newMediaScene()];
     }
   });
   const [frameDurations, setFrameDurations] = useState<number[]>(() => {
@@ -470,7 +479,7 @@ export default function Home() {
 
     idb.get('sceneData').then((savedSceneData) => {
       if (savedSceneData && Array.isArray(savedSceneData)) {
-        setSceneData(savedSceneData);
+        setSceneData(normalizeMediaScenes(savedSceneData));
       }
     });
 
@@ -610,6 +619,7 @@ export default function Home() {
     if (window.confirm("정말로 모든 작업을 초기화하고 새 프로젝트를 시작하시겠습니까? 이 작업은 되돌릴 수 없습니다.")) {
       try {
         localStorage.removeItem('animation_studio_frames');
+        localStorage.removeItem('animation_studio_media_project_id');
         localStorage.removeItem('animation_studio_sceneData');
         localStorage.removeItem('animation_studio_frameDurations');
         localStorage.removeItem('animation_studio_cast');
@@ -625,7 +635,8 @@ export default function Home() {
       idb.clear();
 
       setFrames([null]);
-      setSceneData([]);
+      setMediaProjectId(loadMediaProjectId());
+      setSceneData([newMediaScene()]);
       setFrameDurations([1000]);
       setCast([]);
       setSelectedCharacterIndices([]);
@@ -644,7 +655,7 @@ export default function Home() {
     setSceneData(prev => {
       const next = [...prev];
       while (next.length <= idx) {
-        next.push({ title: '', prompt: '' });
+        next.push(newMediaScene());
       }
       next[idx] = { ...next[idx], prompt: newPrompt };
       return next;
@@ -655,7 +666,7 @@ export default function Home() {
     setSceneData(prev => {
       const next = [...prev];
       while (next.length <= idx) {
-        next.push({ title: '', prompt: '' });
+        next.push(newMediaScene());
       }
       next[idx] = { ...next[idx], title: newTitle };
       return next;
@@ -882,6 +893,14 @@ export default function Home() {
     }
   };
 
+  const mediaScope=(index:number,scenePrompt?:string,style?:string|null):MediaScope=>{
+    const scene=sceneData[index];
+    if(!mediaProjectId || !scene?.id) throw new Error('기존 프로젝트와 장면 기록을 저장한 뒤 다시 시도해 주세요.');
+    return {projectId:mediaProjectId,sceneId:scene.id,sourceMaterial:stableMediaSource([
+      mediaProjectId,scene.id,scene.title,scenePrompt??scene.prompt,style===undefined?selectedStyle:style,
+      scriptText,aspectRatio])};
+  };
+
   const handleAiInpaint = async () => {
     const mainCanvas=canvasRef.current, mask=overlayCanvasRef.current;
     if(!mainCanvas||!mask)return;
@@ -892,7 +911,7 @@ export default function Home() {
     const reference=staged.toDataURL('image/png');setIsLoading(true);
     try {
       const url=await requestAnimationFlow({purpose:'INPAINT',sceneIndex:currentFrameIndex,output:'IMAGE',
-        aspectRatio,references:[reference],prompt:`Fill the erased area in this ${aspectRatio} image. Prompt: ${prompt}`});
+        aspectRatio,scope:mediaScope(currentFrameIndex),references:[reference],prompt:`Fill the erased area in this ${aspectRatio} image. Prompt: ${prompt}`});
       setFrames(prev=>{const next=[...prev];next[currentFrameIndex]=url;return next;});
       drawCanvasContent(mainCanvas,url);updateHistory(url);
     } catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
@@ -929,7 +948,7 @@ export default function Home() {
       const finalPrompt=`${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}
 Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'detailed digital art'}. No text.`;
       const url=await requestAnimationFlow({purpose:'FRAME_IMAGE',sceneIndex:frameIdx,output:'IMAGE',
-        aspectRatio,references,prompt:finalPrompt});
+        aspectRatio,references,scope:mediaScope(frameIdx,promptText,stylePrompt),prompt:finalPrompt});
       {
         setFrames(prev => {
           const next = [...prev];
@@ -942,8 +961,8 @@ Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'d
         updateHistory(url, true);
         setSceneData(prev => {
           const next = [...prev];
-          while (next.length <= frameIdx) next.push({ title: '', prompt: '' });
-          next[frameIdx].prompt = promptText;
+          while (next.length <= frameIdx) next.push(newMediaScene());
+          next[frameIdx]={...next[frameIdx],prompt:promptText};
           return next;
         });
       }
@@ -988,7 +1007,7 @@ Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'d
 
   const addFrame = () => {
     setFrames(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, null); return next; });
-    setSceneData(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, {title: '', prompt: ''}); return next; });
+    setSceneData(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, newMediaScene()); return next; });
     setFrameDurations(prev => { const next = [...prev]; next.splice(currentFrameIndex + 1, 0, 1000); return next; });
     setCurrentFrameIndex(currentFrameIndex + 1);
   };
@@ -1152,7 +1171,10 @@ Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'d
             }
         });
         const synopsis = JSON.parse(res.text);
-        setSceneData(synopsis);
+        setSceneData(prev=>{const used=new Set<string>();return synopsis.map((s:SynopsisScene)=>{
+          const old=prev.find(p=>p.id&&!used.has(p.id)&&p.title===s.title&&p.prompt===s.prompt);
+          const id=old?.id||crypto.randomUUID();used.add(id);return {...s,id};
+        });});
         setFrames(Array(synopsis.length).fill(null));
         const durationPerFrame = type === 'audio' ? (data.duration * 1000 / synopsis.length) : 1000;
         setFrameDurations(Array(synopsis.length).fill(durationPerFrame));
@@ -1178,7 +1200,7 @@ Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'d
         try {
           const promptText=`${CREATIVE_IMAGE_SYSTEM_INSTRUCTION} Create an image in ${aspectRatio} ratio. ${sceneData[i].prompt}. Style: ${selectedStyle||'detailed digital art'}. ${references.length?'Preserve the reference character design and outfit.':''} No text.`;
           const url=await requestAnimationFlow({purpose:'FRAME_IMAGE',sceneIndex:i,output:'IMAGE',
-            aspectRatio,references,prompt:promptText});
+            aspectRatio,references,scope:mediaScope(i),prompt:promptText});
           setFrames(prev=>{const next=[...prev];next[i]=url;return next;});
         } catch(e){failed=true;setErrorMessage(`${i+1}번째 장면 생성 오류: ${parseError(e)}`);setShowErrorModal(true);}
       }
@@ -1493,7 +1515,7 @@ Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'d
     setShowAnimateModal(false);setIsAnimatingFrame(idx);
     try {
       const video=await requestAnimationFlow({purpose:'ANIMATE_FRAME',sceneIndex:idx,output:'VIDEO',
-        aspectRatio,references:[src],durationSeconds:8,
+        aspectRatio,references:[src],scope:mediaScope(idx),durationSeconds:8,
         prompt:`${SCENE_ANIMATION_SYSTEM_INSTRUCTION} Create one continuous eight-second shot from the supplied frame. Preserve its composition, style, character and colors. Scene: ${sceneData[idx]?.prompt||prompt}. Use restrained, coherent motion.`});
       const subs=await sampleFlowVideo(video,count);
       setFrames(prev=>{const next=[...prev];next[idx]=subs;return next;});updateHistory(subs,true);
@@ -1696,7 +1718,7 @@ Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'d
                 setPrompt(val);
                 setSceneData(prev => {
                   const next = [...prev];
-                  while (next.length <= currentFrameIndex) next.push({ title: '', prompt: '' });
+                  while (next.length <= currentFrameIndex) next.push(newMediaScene());
                   next[currentFrameIndex] = { ...next[currentFrameIndex], prompt: val };
                   return next;
                 });
