@@ -8,6 +8,7 @@ import {GoogleGenAI, Modality, Type} from '@google/genai';
 import GIF from 'gif.js';
 import JSZip from 'jszip';
 import {createBrowserH264MP4Encoder} from './bridge/h264BrowserEncoder';
+import {requestAnimationFlow, sampleFlowVideo} from './bridge/flowMediaRuntime';
 import {
   ArrowLeft,
   Bot,
@@ -77,7 +78,7 @@ const getAI = () => {
   return new GoogleGenAI({ apiKey: key });
 };
 
-const ai = getAI();
+
 
 const BLUE_TIE_BASE_IMAGE_DATA_URL = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNTQwIiB2aWV3Qm94PSIwIDAgOTYwIDU0MCI+CiAgPHJlY3Qgd2lkdGg9Ijk2MCIgaGVpZGhodD0iNTQwIiIGZpbGw9Im5vbmUiLz4KICA8ZyBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNNDgwIDMzMHYxMDAiIGZpbGw9Im5vbmUiLz4KICAgIDxwYXRoIGQ9Im00MjAgMzgwIDYwLTMwIDYwIDMwIiBmaWxsPSJub25lIi8+CiAgICA8cGF0aCBkPSJtNDQwIDQ4MCA0MC01MCA0MCA1MCINCiAgICAgIGZpbGw9Im5vbmUiLz4KICAgIDxjaXJjbGUgY3g9IjQ4MCIgY3k9IjI1MCIgcj0iODAiIGZpbGw9IiM0Mjg1ZjQiLz4KICAgIDxwYXRoIGQ9Im00ODAgMzMwLTIwIDIwIDIwIDQwIDIwLTQwLTIwLTIweiIgZmlsbD0iI2RiNDQzNyIgc3Ryb2tlLXdpZHRoPSI1Ii8+CiAgPC9nPgo8L3N2Zz4=';
 const RED_TIE_TEDDY_BASE_IMAGE_DATA_URL = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNTQwIiB2aWV3Qm94PSIwIDAgOTYwIDU0MCI+CiAgPHJlY3Qgd2lkdGg9Ijk2MCIgaGVpZ2h0PSI1NDAiIGZpbGw9Im5vbmUiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0ODAgMjcwKSBzY2FsZSgxLjUpIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxnIGZpbGw9IiM4ZDZlNjMiPgogICAgICA8Y2lyY2xlIGN4PSIwIiBjeT0iLTMwIiByPSI3MCIvPgogICAgICA8Y2lyY2xlIGN4PSItNjAiIGN5PSItODAiIHI9IjI1Ii8+CiAgICAgIDxjaXJjbGUgY3g9IjYwIiBjeT0iLTgwIiByPSIyNSIvPgogICAgICA8ZWxsaXBzZSBjeD0iMCIgY3k9IjgwIiByeD0iNTAiIHJ5PSI2MCIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iLTI1IiBjeT0iLTQwIiByPSIxMCIgZmlsbD0iI2ZmZiIvPgogICAgPGNpcmNsZSBjeD0iMjUiIGN5PSItNDAiIHI9IjEwIiBmaWxsPSIjZmZmIi8+CiAgICA8Y2lyY2xlIGN4PSItMjUiIGN5PSItNDAiIHI9IjQiIGZpbGw9IiMwMDAiLz4KICAgIDxjaXJjbGUgY3g9IjI1IiBjeT0iLTQwIiByPSI0IiBmaWxsPSIjMDAwIi8+CiAgICA8ZWxsaXBzZSBjeD0iMCIgY3k9Ii01IiByeD0iMjUiIHJ5PSIyMCIgZmlsbD0iI2VmZWJlOSIvPgogICAgPHBhdGggZD0iTTAgLTUgcSA1IDUgMCAxMCBxIC01IC01IDAgLTEweiIgZmlsbD0iIzAwMCIvPgogICAgPHBhdGggZD0iTS0yMCAyMCBBIDIwIDEwIDAgMCAwIDIwIDIwIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjQiLz4KICA8L2c+Cjwvc3ZnPg==';
@@ -331,7 +332,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [selectedModel, setSelectedModel] = useState('gemini-2.5-flash-image');
+
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(() => {
     try {
       const saved = localStorage.getItem('animation_studio_aspectRatio');
@@ -882,35 +883,20 @@ export default function Home() {
   };
 
   const handleAiInpaint = async () => {
-    const mainCanvas = canvasRef.current;
-    const overlayCanvas = overlayCanvasRef.current;
-    if (!mainCanvas || !overlayCanvas) return;
-    const mCtx = mainCanvas.getContext('2d');
-    if (!mCtx) return;
-    mCtx.globalCompositeOperation = 'destination-out';
-    mCtx.drawImage(overlayCanvas, 0, 0);
-    mCtx.globalCompositeOperation = 'source-over';
-    overlayCanvas.getContext('2d')?.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-    
-    const erasedData = mainCanvas.toDataURL('image/png');
-    setIsLoading(true);
+    const mainCanvas=canvasRef.current, mask=overlayCanvasRef.current;
+    if(!mainCanvas||!mask)return;
+    // Stage the mask separately so a held Flow request preserves the original.
+    const staged=document.createElement('canvas');staged.width=mainCanvas.width;staged.height=mainCanvas.height;
+    const ctx=staged.getContext('2d');if(!ctx)return;
+    ctx.drawImage(mainCanvas,0,0);ctx.globalCompositeOperation='destination-out';ctx.drawImage(mask,0,0);
+    const reference=staged.toDataURL('image/png');setIsLoading(true);
     try {
-      const res = await ai.models.generateContent({
-        model: selectedModel,
-        contents: { parts: [{ inlineData: { data: erasedData.split(',')[1], mimeType: 'image/png' } }, { text: `Fill the erased area in this ${aspectRatio} image. Prompt: ${prompt}` }] },
-        config: { imageConfig: { aspectRatio } }
-      });
-      const generated = res.candidates?.[0]?.content?.parts.find(p => p.inlineData)?.inlineData?.data;
-      if (generated) {
-        const url = `data:image/png;base64,${generated}`;
-        setFrames(prev => { const next = [...prev]; next[currentFrameIndex] = url; return next; });
-        drawCanvasContent(mainCanvas, url);
-        updateHistory(url);
-      }
-    } catch (e) {
-      setErrorMessage(parseError(e));
-      setShowErrorModal(true);
-    } finally { setIsLoading(false); }
+      const url=await requestAnimationFlow({purpose:'INPAINT',sceneIndex:currentFrameIndex,output:'IMAGE',
+        aspectRatio,references:[reference],prompt:`Fill the erased area in this ${aspectRatio} image. Prompt: ${prompt}`});
+      setFrames(prev=>{const next=[...prev];next[currentFrameIndex]=url;return next;});
+      drawCanvasContent(mainCanvas,url);updateHistory(url);
+    } catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+    finally {mask.getContext('2d')?.clearRect(0,0,mask.width,mask.height);setIsLoading(false);}
   };
 
   const updateHistory = (data: string | string[] | null, replace = false) => {
@@ -937,29 +923,14 @@ export default function Home() {
     setIsLoading(true);
     setIsAnimatingFrame(frameIdx);
     try {
-      const parts: any[] = [];
-      characterIndices.forEach(idx => {
-        if (cast[idx]) {
-          parts.push({ inlineData: { data: cast[idx].split(',')[1], mimeType: 'image/png' } });
-        }
-      });
-      
-      let characterInstruction = "";
-      if (characterIndices.length > 0) {
-        characterInstruction = "\n\nCRITICAL STYLE CONSISTENCY INSTRUCTION: The input image(s) provided are your reference for character design, features, style, colors, and clothing. You MUST generate the new image such that the main character matches this reference perfectly. Keep face, hair, outfit, and style consistent with the reference image.";
-      }
-
-      let finalPrompt = `${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}\n\nCreate an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt || 'detailed digital art'}. NO TEXT.`;
-      parts.push({ text: finalPrompt });
-
-      const res = await ai.models.generateContent({
-        model: selectedModel,
-        contents: { parts },
-        config: { imageConfig: { aspectRatio } }
-      });
-      const generated = res.candidates?.[0]?.content?.parts.find(p => p.inlineData)?.inlineData?.data;
-      if (generated) {
-        const url = `data:image/png;base64,${generated}`;
+      const references=characterIndices.map(idx=>cast[idx]).filter(Boolean);
+      const characterInstruction=references.length
+        ? ' Preserve the reference character design, face, hair, outfit and colors.' : '';
+      const finalPrompt=`${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}
+Create an image in ${aspectRatio} ratio. ${promptText}. Style: ${stylePrompt||'detailed digital art'}. No text.`;
+      const url=await requestAnimationFlow({purpose:'FRAME_IMAGE',sceneIndex:frameIdx,output:'IMAGE',
+        aspectRatio,references,prompt:finalPrompt});
+      {
         setFrames(prev => {
           const next = [...prev];
           next[frameIdx] = url;
@@ -1057,7 +1028,7 @@ export default function Home() {
       setAudioInfo({ url, duration: buffer.duration, name: file.name, blob: file });
   
       const audioBase64 = await blobToBase64(file);
-      const transcriptionRes = await ai.models.generateContent({
+      const transcriptionRes = await getAI().models.generateContent({
           model: 'gemini-3-flash-preview',
           contents: { parts: [{ inlineData: { data: audioBase64, mimeType: file.type } }, { text: '이 오디오를 한글로 전사해줘.' }] }
       });
@@ -1118,7 +1089,7 @@ export default function Home() {
     
     setIsGeneratingNarration(true);
     try {
-      const res = await ai.models.generateContent({
+      const res = await getAI().models.generateContent({
         model: 'gemini-2.5-flash-preview-tts',
         contents: [{ parts: [{ text: `Say this naturally for an animation: ${textToSpeak}` }] }],
         config: {
@@ -1162,7 +1133,7 @@ export default function Home() {
             finalPrompt = `다음 스크립트를 분석하여 총 ${settings.sceneCount}개의 애니메이션 장면으로 나눠주세요. 각 장면에 대해 짧고 설명적인 'title'과 AI 이미지 생성기를 위한 상세한 시각적 'prompt'를 제공해주세요. 프롬프트는 핵심 액션, 캐릭터, 설정, 분위기를 포착해야 합니다. 각 객체에 'title'과 'prompt' 키가 있는 객체의 JSON 배열로 응답해주세요. 프롬프트는 반드시 한국어로 작성해주세요. 스크립트: ${data.script}`;
         }
 
-        const res = await ai.models.generateContent({
+        const res = await getAI().models.generateContent({
             model: 'gemini-3-flash-preview',
             contents: finalPrompt,
             config: {
@@ -1197,56 +1168,24 @@ export default function Home() {
 };
 
   const handleGenerateAllScenes = async () => {
-      setIsLoading(true);
-      const newFrames = [...frames];
-      let generatedCount = 0;
-      for (let i = 0; i < sceneData.length; i++) {
-          if (frames[i] !== null) continue;
-          
-          if (generatedCount > 0) {
-              // 무료 티어의 분당 호출 속도 제한(RPM)을 초과하지 않도록 각 프레임 사이에 12초 대기 시간을 둡니다.
-              // 만약 429 오류가 여전히 발생하는 경우 수동으로 장면을 나누어 생성하는 것을 권장합니다.
-              await new Promise(resolve => setTimeout(resolve, 12000));
-          }
-          
-          setIsAnimatingFrame(i);
-          try {
-              const parts: any[] = [];
-              selectedCharacterIndices.forEach(idx => {
-                if (cast[idx]) {
-                  parts.push({ inlineData: { data: cast[idx].split(',')[1], mimeType: 'image/png' } });
-                }
-              });
-              
-              let characterInstruction = "";
-              if (selectedCharacterIndices.length > 0) {
-                characterInstruction = "\n\nCRITICAL STYLE CONSISTENCY INSTRUCTION: The input image(s) provided are your reference for character design, features, style, colors, and clothing. You MUST generate the new image such that the main character matches this reference perfectly. Keep face, hair, outfit, and style consistent with the reference image.";
-              }
-
-              let finalPrompt = `${CREATIVE_IMAGE_SYSTEM_INSTRUCTION}${characterInstruction}\n\nCreate an image in ${aspectRatio} ratio. ${sceneData[i].prompt}. Style: ${selectedStyle || 'detailed digital art'}. NO TEXT.`;
-              parts.push({ text: finalPrompt });
-
-              const res = await ai.models.generateContent({
-                  model: selectedModel,
-                  contents: { parts },
-                  config: { imageConfig: { aspectRatio } }
-              });
-              const generated = res.candidates?.[0]?.content?.parts.find(p => p.inlineData)?.inlineData?.data;
-              if (generated) {
-                  newFrames[i] = `data:image/png;base64,${generated}`;
-                  setFrames([...newFrames]);
-                  generatedCount++;
-              }
-          } catch (e) {
-              setErrorMessage(`${i+1}번째 장면 생성 중 오류 발생: ${parseError(e)}`);
-              setShowErrorModal(true);
-              break; 
-          }
+    setIsLoading(true);
+    const todo=sceneData.map((_,i)=>i).filter(i=>frames[i]==null);
+    let cursor=0,failed=false;
+    const references=selectedCharacterIndices.map(i=>cast[i]).filter(Boolean);
+    const worker=async()=>{
+      while(!failed&&cursor<todo.length){
+        const i=todo[cursor++];setIsAnimatingFrame(i);
+        try {
+          const promptText=`${CREATIVE_IMAGE_SYSTEM_INSTRUCTION} Create an image in ${aspectRatio} ratio. ${sceneData[i].prompt}. Style: ${selectedStyle||'detailed digital art'}. ${references.length?'Preserve the reference character design and outfit.':''} No text.`;
+          const url=await requestAnimationFlow({purpose:'FRAME_IMAGE',sceneIndex:i,output:'IMAGE',
+            aspectRatio,references,prompt:promptText});
+          setFrames(prev=>{const next=[...prev];next[i]=url;return next;});
+        } catch(e){failed=true;setErrorMessage(`${i+1}번째 장면 생성 오류: ${parseError(e)}`);setShowErrorModal(true);}
       }
-      setIsAnimatingFrame(-1);
-      setIsLoading(false);
+    };
+    try {await Promise.all(Array.from({length:Math.min(15,todo.length)},worker));}
+    finally {setIsAnimatingFrame(-1);setIsLoading(false);}
   };
-
 
   const handleExportFrames = async () => {
     const zip = new JSZip();
@@ -1549,23 +1488,17 @@ export default function Home() {
     }
   };
 
-  const handleAnimateFrame = async (idx: number, count: number) => {
-    const src = frames[idx]; if (typeof src !== 'string' || !src) return;
-    setShowAnimateModal(false);
-    setIsAnimatingFrame(idx);
+  const handleAnimateFrame = async (idx:number,count:number) => {
+    const src=frames[idx];if(typeof src!=='string'||!src)return;
+    setShowAnimateModal(false);setIsAnimatingFrame(idx);
     try {
-      const res = await ai.models.generateContent({
-        model: selectedModel,
-        contents: { parts: [{ inlineData: { data: src.split(',')[1], mimeType: 'image/png' } }, { text: `Generate ${count} frames animation.` }] },
-        config: { systemInstruction: SCENE_ANIMATION_SYSTEM_INSTRUCTION, imageConfig: { aspectRatio } }
-      });
-      const subs: string[] = [];
-      for (const part of res.candidates?.[0]?.content?.parts || []) { if (part.inlineData) subs.push(`data:image/png;base64,${part.inlineData.data}`); }
-      if (subs.length > 1) {
-        setFrames(prev => { const next = [...prev]; next[idx] = subs; return next; });
-        updateHistory(subs, true);
-      }
-    } finally { setIsAnimatingFrame(-1); }
+      const video=await requestAnimationFlow({purpose:'ANIMATE_FRAME',sceneIndex:idx,output:'VIDEO',
+        aspectRatio,references:[src],durationSeconds:8,
+        prompt:`${SCENE_ANIMATION_SYSTEM_INSTRUCTION} Create one continuous eight-second shot from the supplied frame. Preserve its composition, style, character and colors. Scene: ${sceneData[idx]?.prompt||prompt}. Use restrained, coherent motion.`});
+      const subs=await sampleFlowVideo(video,count);
+      setFrames(prev=>{const next=[...prev];next[idx]=subs;return next;});updateHistory(subs,true);
+    } catch(e){setErrorMessage(parseError(e));setShowErrorModal(true);}
+    finally {setIsAnimatingFrame(-1);}
   };
 
   const closeErrorModal = () => setShowErrorModal(false);
@@ -1620,7 +1553,7 @@ export default function Home() {
               )}
             </h1>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <p className="text-xs text-slate-500">Native Gemini Image Gen</p>
+              <p className="text-xs text-slate-500">Flow · Veo 미디어 경로</p>
               <span className="text-[10px] text-slate-400">•</span>
               <span className="text-[10px] text-slate-400 font-medium">
                 {saveStatus === 'saved' && "자동 저장 완료"}
@@ -1633,7 +1566,7 @@ export default function Home() {
         </div>
         {showSettings && (
           <div className="bg-white p-4 rounded-xl shadow-lg space-y-4 flex-shrink-0">
-            <div><label className="text-xs font-bold block mb-1">모델</label><select value={selectedModel} onChange={e => setSelectedModel(e.target.value)} className="w-full p-2 border rounded text-sm"><option value="gemini-2.5-flash-image">Gemini 2.5 Flash</option><option value="gemini-3-pro-image-preview">Gemini 3.0 Pro</option></select></div>
+            <div><span className="text-xs font-bold block mb-1">미디어 경로</span><span className="text-sm">Flow 이미지 · Veo 영상</span></div>
             <button onClick={() => setShowExportModal(true)} className="w-full py-2 bg-slate-800 text-white rounded text-sm font-bold flex items-center justify-center gap-2"><Download className="w-4 h-4"/>콘텐츠 내보내기</button>
             <div className="border-t border-slate-200 pt-3">
               <button onClick={handleResetProject} className="w-full py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded text-sm font-bold flex items-center justify-center gap-2 transition-colors"><Trash2 className="w-4 h-4"/>프로젝트 완전히 초기화</button>
