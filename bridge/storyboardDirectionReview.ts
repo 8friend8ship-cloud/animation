@@ -39,6 +39,9 @@ export function selectStoryboardDirectionReview(input:IntentDirectionInput,candi
   const errors:string[]=[];
   const evidence:Record<string,string>={};
   for(const scene of input.scenes) {
+    if(scene.approved && (!scene.previousStyleId || (scene.styleId && scene.styleId!==scene.previousStyleId))) {
+      errors.push('APPROVED_SCENE_STYLE_LOCK:'+scene.id);continue;
+    }
     const spatial=scene.needsSpatial===true || scene.styleId==='THREE_D_RENDER';
     const eligible=candidates.filter(c=>spatial ? !!c.ownerContract : !c.ownerContract);
     const fixed=scene.approved ? scene.previousStyleId : scene.styleId;
