@@ -1,3 +1,4 @@
+import {validateDirectionReview, type DirectionReview} from './styleDirectionContract.ts';
 export const STORYBOARD_BRIDGE_SCHEMA = 'HD_STORYBOARD_BRIDGE_V1' as const;
 
 export interface StoryboardBridgeScene {
@@ -44,6 +45,7 @@ export interface StoryboardBridgeDocument {
   assetRefs?: string[];
   scenes: StoryboardBridgeScene[];
   metadata?: Record<string, unknown>;
+  directionReview?: DirectionReview;
 }
 
 export function buildStoryboardBridgeDocument(input: Omit<StoryboardBridgeDocument, 'schema' | 'version' | 'sourceApp' | 'targetApps' | 'bridgeMode' | 'createdAt'>): StoryboardBridgeDocument {
@@ -69,6 +71,7 @@ export function validateStoryboardBridgeForExport(doc: StoryboardBridgeDocument)
     if (scene.endSec <= scene.startSec) errors.push(`scene[${index}] invalid timing`);
     if (!scene.narrationText?.trim()) errors.push(`scene[${index}].narrationText required`);
   });
+  if (doc.directionReview) errors.push(...validateDirectionReview(doc.directionReview, doc.projectId, doc.scenes));
   return errors;
 }
 
