@@ -31,3 +31,18 @@ test('ranking requires intent and evidence',()=>{
  assert.deepEqual(rankReviewStyles(['DRAW'],[{styleId:'SKETCH',intentTags:['DRAW'],evidenceSha256:hash},
  {styleId:'WATERCOLOR',intentTags:['DRAW']}]).map(x=>x.candidate.styleId),['SKETCH']);
 });
+import {selectStoryboardDirectionReview} from '../bridge/storyboardDirectionReview.ts';
+test('automatic choice uses intent and evidence, then selects the method',()=>{
+ const candidates=[{styleId:'SKETCH',intentTags:['DRAW'],evidenceSha256:hash},
+ {styleId:'WATERCOLOR',intentTags:['WASH'],evidenceSha256:hash},
+ {styleId:'THREE_D_RENDER',intentTags:['SPACE'],ownerContract:'3D_UE_ASSEMBLE_V1'}];
+ const scenes=[{id:1,startSec:0,endSec:2,visualIntent:'draw',intentTags:['DRAW']},
+ {id:2,startSec:2,endSec:4,visualIntent:'wash',intentTags:['WASH']}];
+ const r=selectStoryboardDirectionReview({...input,method:'AUTO',scenes},candidates);
+ assert.equal(r.status,'REVIEW_ONLY');assert.equal(r.review.scenes[0].method,'HYBRID');
+ assert.deepEqual(r.review.scenes.map(s=>s.styleId),['SKETCH','WATERCOLOR']);
+ const spatial=selectStoryboardDirectionReview({...input,method:'AUTO',scenes:[
+ {id:1,startSec:0,endSec:2,visualIntent:'space',intentTags:['SPACE'],needsSpatial:true}]},candidates);
+ assert.equal(spatial.review.scenes[0].route,'DOT_3D_OWNER_REQUIRED');
+ assert.equal(selectStoryboardDirectionReview({...input,method:'AUTO',scenes:[{...scenes[0],intentTags:['UNKNOWN']}]},candidates).status,'HOLD');
+});
