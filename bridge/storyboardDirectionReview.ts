@@ -25,3 +25,36 @@ export function buildStoryboardDirectionReview(input:ReviewInput,evidenceByStyle
   errors.push(...validateDirectionReview(review,input.projectId,input.scenes));
   return errors.length?{status:'HOLD',errors,review:null}:{status:'REVIEW_ONLY',errors:[],review};
 }
+
+import {rankReviewStyles, type StyleCandidate} from './styleDirectionContract.ts';
+import type {ReviewScene, SceneMethod} from './sceneRenderHandoff.ts';
+export type IntentScene = Omit<ReviewScene,'styleId'> & {styleId?:string;intentTags:string[]};
+export type IntentDirectionInput = Omit<ReviewInput,'scenes'|'method'> & {
+  method?:SceneMethod|'AUTO'; scenes:IntentScene[];
+};
+// Intent tags and evidence come from the caller's verified scene analysis.
+// This function never infers a transcript or launches a renderer.
+export function selectStoryboardDirectionReview(input:IntentDirectionInput,candidates:StyleCandidate[]) {
+  const selected:ReviewScene[]=[];
+  const errors:string[]=[];
+  const evidence:Record<string,string>={};
+  for(const scene of input.scenes) {
+    const spatial=scene.needsSpatial===true || scene.styleId==='THREE_D_RENDER';
+    const eligible=candidates.filter(c=>spatial ? !!c.ownerContract : !c.ownerContract);
+    const fixed=scene.approved ? scene.previousStyleId : scene.styleId;
+    const chosen=fixed ? eligible.find(c=>c.styleId===fixed)
+      : rankReviewStyles(scene.intentTags,eligible)[0]?.candidate;
+    if(!chosen) {errors.push('STYLE_EVIDENCE_OR_INTENT_REQUIRED:'+scene.id);continue;}
+    if(chosen.evidenceSha256)evidence[chosen.styleId]=chosen.evidenceSha256;
+    const owner=!!chosen.ownerContract;
+    const engineContext=owner && chosen.ownerContract==='3D_METAHUMAN_ASSEMBLE_V1'
+      ? {...scene.engineContext,needsIdentityLock:true,needsPreciseMotion:true} : scene.engineContext;
+    const {intentTags:_,...rest}=scene;
+    selected.push({...rest,styleId:chosen.styleId,needsSpatial:spatial||owner,engineContext});
+  }
+  if(errors.length)return {status:'HOLD' as const,errors,review:null};
+  const inferred:SceneMethod=selected.some(s=>s.needsSpatial) ? 'SPATIAL'
+    : new Set(selected.map(s=>s.styleId)).size<=1 ? 'SINGLE_STYLE' : 'HYBRID';
+  return buildStoryboardDirectionReview({...input,method:!input.method||input.method==='AUTO'?inferred:input.method,
+    scenes:selected},evidence);
+}
