@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:interior-hybrid": "node --no-warnings --experimental-loader ./tools/typescript-test-loader.mjs --test tests/interiorHybridDirector.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.50.1",
