@@ -46,3 +46,12 @@ test('automatic choice uses intent and evidence, then selects the method',()=>{
  assert.equal(spatial.review.scenes[0].route,'DOT_3D_OWNER_REQUIRED');
  assert.equal(selectStoryboardDirectionReview({...input,method:'AUTO',scenes:[{...scenes[0],intentTags:['UNKNOWN']}]},candidates).status,'HOLD');
 });
+
+test('automatic selection cannot change an approved scene',()=>{
+ const r=selectStoryboardDirectionReview({...input,method:'AUTO',scenes:[
+ {id:1,startSec:0,endSec:2,visualIntent:'draw',intentTags:['DRAW'],approved:true,
+ previousStyleId:'SKETCH',styleId:'WATERCOLOR'}]},[
+ {styleId:'SKETCH',intentTags:['DRAW'],evidenceSha256:hash},
+ {styleId:'WATERCOLOR',intentTags:['DRAW'],evidenceSha256:hash}]);
+ assert.equal(r.status,'HOLD');
+});
