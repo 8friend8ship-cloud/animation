@@ -47,7 +47,7 @@ export function validateTimeline(input) {
 }
 function envelope(t,c,delay=0) {
   if (!c || t<c.start+delay || t>=c.end) return 0;
-  const ramp=Math.min(0.42,(c.end-c.start-delay)/2);
+  const ramp=Math.min(0.68,(c.end-c.start-delay)/2);
   return ramp>0 ? smooth((t-c.start-delay)/ramp)*smooth((c.end-t)/ramp) : 0;
 }
 // Solve a two-link arm toward a target, keeping lengths exact and the elbow on one side.
