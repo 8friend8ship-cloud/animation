@@ -1,0 +1,24 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>존슨 영상 편집실</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1060px;padding:24px 5%;background:#091421;color:#e4edf8;font:16px/1.65 system-ui;word-break:keep-all}header,b,a{color:#65efcc}h1{font-size:clamp(24px,5vw,34px);margin:10px 0}p{color:#b7cad9}label{display:block;margin:14px 0}button,input,textarea,select{font:inherit;border-radius:10px;border:1px solid #35516a;color:inherit;background:#142539;padding:10px;max-width:100%}button{cursor:pointer;margin:4px 0}button:hover{border-color:#65efcc}input,textarea,canvas{display:block;width:100%}canvas{border-radius:14px;max-height:60vh;object-fit:contain;background:#06101a}section{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:24px}section[hidden]{display:none}div{min-width:0}#save{background:#65efcc;color:#0b1924;font-weight:bold}fieldset{border:0;padding:0;margin:0;min-width:0}output{color:#ffd384}small{color:#aec6d8}textarea{resize:vertical}@media(max-width:730px){section{grid-template-columns:1fr}}
+</style>
+<header>CREATOR LAB　 /　 <span id="app"></span></header>
+<h1>존슨 영상 편집실</h1>
+<p>제작 스튜디오에서 저장한 단일 기획 파일을 여세요. 편집한 파일을 다음 앱에서 불러오면 작업을 이어갈 수 있습니다. 원고와 사진이 포함되므로 본인 기기에서만 공유하세요.</p>
+<fieldset id="controls">
+<label>기획 불러오기 · Johnson/2<input type="file" id="file" accept=".json"></label>
+<section hidden id="edit">
+<div><canvas id="screen" width="720" height="1280"></canvas>
+<label>장면 미리보기<input id="seek" type="range" min="0" max="999" value="0"></label>
+<button id="save">수정본 JSON 저장</button> <button id="movie">무음 WebM 저장</button>
+<p><small>영상은 자막과 도형 또는 사진으로 구성됩니다. 녹화 중 탭을 유지하세요. 로컬 음성은 미리듣기 전용입니다.</small></p></div>
+<div><b id="title"></b>
+<label>화면 구성 <select id="mode"><option value="portrait">숏폼 · 세로</option><option value="wide">롱폼 · 가로</option><option value="motion">애니메이션 · 세로</option></select></label>
+<label>영상 길이(초) <input type="number" id="seconds" min="8" max="480" value="30"></label>
+<label>내 원고<textarea rows="4" id="script" maxlength="20000"></textarea></label>
+<button id="listen">기기 음성 미리듣기</button> <button id="stop">중지</button>
+<div id="cuts"></div></div></section></fieldset>
+<output id="status" role="status"></output>
+<script src="./creator.js"></script></html>
