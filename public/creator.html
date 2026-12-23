@@ -2,21 +2,27 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>존슨 영상 편집실</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:1060px;padding:24px 5%;background:#091421;color:#e4edf8;font:16px/1.65 system-ui;word-break:keep-all}header,b,a{color:#65efcc}h1{font-size:clamp(24px,5vw,34px);margin:10px 0}p{color:#b7cad9}label{display:block;margin:14px 0}button,input,textarea,select{font:inherit;border-radius:10px;border:1px solid #35516a;color:inherit;background:#142539;padding:10px;max-width:100%}button{cursor:pointer;margin:4px 0}button:hover{border-color:#65efcc}input,textarea,canvas{display:block;width:100%}canvas{border-radius:14px;max-height:60vh;object-fit:contain;background:#06101a}section{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:24px}section[hidden]{display:none}div{min-width:0}#save{background:#65efcc;color:#0b1924;font-weight:bold}fieldset{border:0;padding:0;margin:0;min-width:0}output{color:#ffd384}small{color:#aec6d8}textarea{resize:vertical}@media(max-width:730px){section{grid-template-columns:1fr}}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0 auto;max-width:1060px;padding:24px 5%;background:#091421;color:#e4edf8;font:16px/1.65 system-ui;word-break:keep-all}header,b,a{color:#65efcc}h1{font-size:clamp(24px,5vw,34px);margin:10px 0}p{color:#b7cad9}label{display:block;margin:14px 0}button,input,textarea,select{font:inherit;border-radius:10px;border:1px solid #35516a;color:inherit;background:#142539;padding:10px;max-width:100%}button{cursor:pointer;margin:4px 0}button:hover{border-color:#65efcc}input,textarea,canvas{display:block;width:100%}canvas{border-radius:14px;max-height:60vh;object-fit:contain;background:#06101a}section{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:24px}section[hidden]{display:none}div{min-width:0}#save{background:#65efcc;color:#0b1924;font-weight:bold}fieldset{border:0;padding:0;margin:0;min-width:0}output{color:#ffd384}small{color:#aec6d8}textarea{resize:vertical}@media(max-width:730px){section{grid-template-columns:1fr}}
 </style>
 <header>CREATOR LAB　 /　 <span id="app"></span></header>
-<h1>존슨 영상 편집실</h1>
-<p>마지막 작업은 이 브라우저에 자동 저장됩니다. 공용 기기에서는 작업 후 기기 기록을 지우세요. 편집한 파일을 다음 앱에서 불러오면 작업을 이어갈 수 있습니다. 원고와 사진이 포함되므로 본인 기기에서만 공유하세요.</p>
+<h1><span id="heading">존슨 영상 편집실</span></h1>
+<nav><a href="https://contents-os.com/">01　Content OS 참고</a>　<a href="?tool=vtube">02　브이튜브</a>　<span>03　애니메이션 연출</span></nav>
+<p>무료 · 로그인 없이 이 브라우저에 저장됩니다. 다른 기기에서는 브이튜브 최종 존슨 파일을 열어 주세요. 원고와 사진이 포함될 수 있습니다.</p>
 <fieldset id="controls">
-<label>기획 불러오기 · Johnson/2<input type="file" id="file" accept=".json"></label>
+<div id="direct" hidden>
+<label>새 영상 제목<input id="topic" maxlength="100" placeholder="주제만 입력해 바로 시작하세요"></label>
+<button id="create">새 존슨 만들기</button>
+<label>이 기기의 최종본<select id="library"><option value="">프로젝트 선택</option></select></label></div>
+<label>존슨 또는 브이튜브 프로젝트 열기<input type="file" id="file" accept=".json"></label>
 <output id="autosave" aria-live="polite"></output>
 <section hidden id="edit">
 <div><canvas id="screen" width="720" height="1280"></canvas>
 <label>장면 미리보기<input id="seek" type="range" min="0" max="999" value="0"></label>
-<button id="save">수정본 JSON 저장</button> <button id="movie">무음 WebM 저장</button>
+<button id="save">참고본 JSON 저장</button> <button id="movie">무음 WebM 저장</button>
 <p><small>영상은 자막과 도형 또는 사진으로 구성됩니다. 녹화 중 탭을 유지하세요. 로컬 음성은 미리듣기 전용입니다.</small></p></div>
 <div><b id="title"></b>
-<div id="tools" hidden><button id="studio">제작 스튜디오로 복귀</button> <button id="vtube">기기 미리 편집</button> <button id="animation">애니메이션으로 보내기</button></div>
+<div id="tools" hidden><button id="studio">제작 스튜디오로 복귀</button> <button id="vtube">브이튜브로 보내기</button> <button id="animation">애니메이션 연출 →</button></div>
+<label>연출 스타일<select id="look"><option value="base">기본</option><option value="warm">따뜻한 필름</option><option value="mono">흑백</option></select></label>
 <label>캐릭터 ID <input id="personaId" maxlength="100" placeholder="선택 · 승인된 식별자"></label>
 <label>목소리 ID <input id="voiceId" maxlength="100" placeholder="선택 · 승인된 식별자"></label>
 <small>식별자만 보관합니다. 기기 미리듣기에는 적용되지 않습니다.</small>
@@ -24,7 +30,7 @@
 <label>화면 구성 <select id="mode"><option value="portrait">숏폼 · 세로</option><option value="wide">롱폼 · 가로</option><option value="motion">애니메이션 · 세로</option></select></label>
 <label>영상 길이(초) <input type="number" id="seconds" min="8" max="480" value="30"></label>
 <label>내 원고<textarea rows="4" id="script" maxlength="20000"></textarea></label>
-<button id="listen">기기 음성 미리듣기</button> <button id="stop">중지</button>
+<button id="brief">Gemini · NotebookLM 검토용 TXT 저장</button> <button id="listen">기기 음성 미리듣기</button> <button id="stop">중지</button>
 <div id="cuts"></div></div></section></fieldset>
 <output id="status" role="status"></output>
-<script src="./creator.js?v=2"></script></html>
+<script src="./creator.js?v=3"></script></html>
