@@ -6,19 +6,25 @@
 </style>
 <header>CREATOR LAB　 /　 <span id="app"></span></header>
 <h1>존슨 영상 편집실</h1>
-<p>제작 스튜디오에서 저장한 단일 기획 파일을 여세요. 편집한 파일을 다음 앱에서 불러오면 작업을 이어갈 수 있습니다. 원고와 사진이 포함되므로 본인 기기에서만 공유하세요.</p>
+<p>마지막 작업은 이 브라우저에 자동 저장됩니다. 공용 기기에서는 작업 후 기기 기록을 지우세요. 편집한 파일을 다음 앱에서 불러오면 작업을 이어갈 수 있습니다. 원고와 사진이 포함되므로 본인 기기에서만 공유하세요.</p>
 <fieldset id="controls">
 <label>기획 불러오기 · Johnson/2<input type="file" id="file" accept=".json"></label>
+<output id="autosave" aria-live="polite"></output>
 <section hidden id="edit">
 <div><canvas id="screen" width="720" height="1280"></canvas>
 <label>장면 미리보기<input id="seek" type="range" min="0" max="999" value="0"></label>
 <button id="save">수정본 JSON 저장</button> <button id="movie">무음 WebM 저장</button>
 <p><small>영상은 자막과 도형 또는 사진으로 구성됩니다. 녹화 중 탭을 유지하세요. 로컬 음성은 미리듣기 전용입니다.</small></p></div>
 <div><b id="title"></b>
+<div id="tools" hidden><button id="studio">제작 스튜디오로 복귀</button> <button id="vtube">기기 미리 편집</button> <button id="animation">애니메이션으로 보내기</button></div>
+<label>캐릭터 ID <input id="personaId" maxlength="100" placeholder="선택 · 승인된 식별자"></label>
+<label>목소리 ID <input id="voiceId" maxlength="100" placeholder="선택 · 승인된 식별자"></label>
+<small>식별자만 보관합니다. 기기 미리듣기에는 적용되지 않습니다.</small>
+<button id="erase">이 편집실 기기 기록 지우기</button>
 <label>화면 구성 <select id="mode"><option value="portrait">숏폼 · 세로</option><option value="wide">롱폼 · 가로</option><option value="motion">애니메이션 · 세로</option></select></label>
 <label>영상 길이(초) <input type="number" id="seconds" min="8" max="480" value="30"></label>
 <label>내 원고<textarea rows="4" id="script" maxlength="20000"></textarea></label>
 <button id="listen">기기 음성 미리듣기</button> <button id="stop">중지</button>
 <div id="cuts"></div></div></section></fieldset>
 <output id="status" role="status"></output>
-<script src="./creator.js"></script></html>
+<script src="./creator.js?v=2"></script></html>
