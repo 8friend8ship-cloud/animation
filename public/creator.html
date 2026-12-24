@@ -19,7 +19,7 @@
 <label>존슨 또는 브이튜브 프로젝트 열기<input type="file" id="file" accept=".json"></label>
 <output id="autosave" aria-live="polite"></output>
 <section hidden id="edit">
-<div><canvas id="screen" width="720" height="1280"></canvas>
+<div><div hidden id="masterPanel"><b>존슨에 포함된 원본 영상</b><video style="display:block;width:100%;max-height:58vh" id="masterVideo" controls playsinline preload="metadata"></video><a download="VTube-original.mp4" id="masterDownload">MP4 저장</a><p>아래 편집 내용은 원본 영상에 반영되지 않습니다.</p></div><canvas id="screen" width="720" height="1280"></canvas>
 <label>장면 미리보기<input id="seek" type="range" min="0" max="999" value="0"></label>
 <button id="save">참고본 JSON 저장</button> <button id="movie">무음 WebM 저장</button>
 <p><small>영상은 자막과 도형 또는 사진으로 구성됩니다. 녹화 중 탭을 유지하세요. 로컬 음성은 미리듣기 전용입니다.</small></p></div>
@@ -36,4 +36,4 @@
 <button id="brief">Gemini · NotebookLM 검토용 TXT 저장</button> <button id="listen">기기 음성 미리듣기</button> <button id="stop">중지</button>
 <div id="cuts"></div></div></section></fieldset>
 <output id="status" role="status"></output>
-<script src="./creator.js?v=6"></script></html>
+<script src="./creator.js?v=7"></script></html>

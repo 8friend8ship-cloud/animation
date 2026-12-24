@@ -180,7 +180,7 @@ async function openPack(file,resume,prior=pack){
   }
   v.bridge=b||{id:crypto.randomUUID(),revision:0,from:app,mode:v.format==='롱폼'?'wide':'portrait',seconds:30};
   el('look').value=['base','warm','mono'].includes(v.look)?v.look:'base';
-  pack=v;photo=img;dirty=false;
+  pack=v;photo=img;previewMaster(v);dirty=false;
   for(const key of ['voiceId','personaId'])el(key).value=b?.[key]||'';
   el('title').textContent=v.topic+' · '+v.seed+' · 수정 '+(b?.revision||0);
   el('script').value=d.body;el('mode').value=b?.mode||(v.format==='롱폼'?'wide':'portrait');
@@ -359,4 +359,22 @@ if(main){
  el('detach').onclick=async()=>{
   if(confirm('이 기기에 연결한 원장 목록을 지울까요?'))try{await replace([]);say('원장 연결을 해제했습니다.')}catch{say('원장 연결 해제 실패')}
  };
+}
+
+let masterUrl='',masterSeq=0;
+async function previewMaster(v){
+ const sequence=++masterSeq;
+ const panel=el('masterPanel'),video=el('masterVideo');
+ panel.hidden=true;video.pause();video.removeAttribute('src');video.load();
+ if(masterUrl){URL.revokeObjectURL(masterUrl);masterUrl=''}
+ const media=v.renderMaster;
+ if(!main||!media||media.mime!=='video/mp4'||typeof media.data!=='string')return;
+ try{
+  const bytes=Uint8Array.from(atob(media.data),x=>x.charCodeAt(0));
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+  if(sequence!==masterSeq)return;
+  if(hash!==media.sha256||String.fromCharCode(...bytes.slice(4,8))!=='ftyp')throw Error();
+  masterUrl=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+  video.src=masterUrl;el('masterDownload').href=masterUrl;panel.hidden=false;
+ }catch{if(sequence===masterSeq)say('원본 영상 무결성을 확인할 수 없습니다.')}
 }
