@@ -149,8 +149,8 @@ el('file').onchange=async e=>{
 async function openPack(file,resume,prior=pack){
  el('controls').disabled=true;
  try{
-  if(file.size>4500000)throw Error();
-  const input=JSON.parse(await file.text());
+  if(file.size>(main?64000000:4500000))throw Error();
+  const input=JSON.parse(await file.text());if(file.size>4500000&&(input.schema||input.johnson))throw Error();
   let v=input.schema?input:input.johnson;
   if(!v&&main&&input.sourceVideo&&Array.isArray(input.brief?.fullScript)){
    const parts=input.brief.fullScript;
@@ -310,3 +310,53 @@ el('movie').onclick=()=>{
   tick();
  }catch{fail()}
 };
+
+// A private, device-only script catalogue. Never include a user's source data in this bundle.
+if(main){
+ const key='private-index:1', menu=el('sources');
+ let rows=[];
+ const update=()=>{
+  menu.length=1;
+  rows.forEach((p,i)=>menu.add(new Option((p.segments?'':'[도입만] ')+p.title,String(i))));
+  menu.options[0].textContent=rows.length?'원장 '+rows.length+'개 · 프로젝트 선택':'연결한 원장이 없습니다';
+ };
+ const ready=database.then(db=>new Promise((ok,no)=>{
+  const req=db.transaction('drafts').objectStore('drafts').get(key);
+  req.onsuccess=()=>{rows=req.result||[];update();ok()};req.onerror=()=>no(Error());
+ })).catch(()=>say('원장 복원 실패 · 파일을 다시 연결하세요.'));
+ async function replace(next){
+  await ready;
+  const db=await database;
+  await new Promise((ok,no)=>{
+   const tx=db.transaction('drafts','readwrite'),s=tx.objectStore('drafts');
+   tx.oncomplete=ok;tx.onabort=()=>no(Error());
+   if(next.length)s.put(next,key);else s.delete(key);
+  });
+  rows=next;update();
+ }
+ el('indexFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{
+   if(file.size>12000000)throw Error();
+   const index=JSON.parse(await file.text()),a=index.projects;
+   if(index.schema!=='VTube.PrivateIndex/1'||!Array.isArray(a)||!a.length||a.length>5000||
+     !a.every(p=>str(p.title,500)&&p.title.trim()&&str(p.body,20000)&&str(p.id,150)&&p.id&&Number.isSafeInteger(p.segments)&&p.segments>=0&&typeof p.hash==='string'&&/^[a-f0-9]{64}$/.test(p.hash))||
+     new Set(a.map(p=>p.id)).size!==a.length)throw Error();
+   await ready;
+   if(rows.length&&!confirm('이 기기의 원장 목록을 교체할까요? 기존 최종본은 유지됩니다.'))return;
+   await replace(a);say(a.length+'개 연결 · 원고와 원본 식별자만 이 기기에 저장했습니다.');
+  }catch{say('원장 형식이나 기기 저장 공간을 확인하세요.')}
+ };
+ menu.onchange=async()=>{
+  const p=rows[Number(menu.value)];if(!menu.value||!p||busy||dirty)return;
+  menu.value='';
+  if(pack&&!confirm('현재 편집을 닫고 원장에서 새 편집본을 만들까요?'))return;
+  const v=fresh(p.title.slice(0,100),p.body);
+  v.sourceProjectId=p.id;v.sourceSHA256=p.hash;v.sourceTitle=p.title;
+  if(p.format==='long'){v.format='롱폼';v.bridge.mode='wide'}
+  if(await openPack(new Blob([JSON.stringify(v)]),false))say(p.segments?'원고 연결 완료 · 원본 미디어는 별도 보관됩니다.':'도입부만 있는 원본입니다. 본문을 작성해 주세요.');
+ };
+ el('detach').onclick=async()=>{
+  if(confirm('이 기기에 연결한 원장 목록을 지울까요?'))try{await replace([]);say('원장 연결을 해제했습니다.')}catch{say('원장 연결 해제 실패')}
+ };
+}

@@ -9,7 +9,10 @@
 <nav><a href="https://contents-os.com/">01　Content OS 참고</a>　<a href="?tool=vtube">02　브이튜브</a>　<span>03　애니메이션 연출</span></nav>
 <p>무료 · 로그인 없이 이 브라우저에 저장됩니다. 다른 기기에서는 브이튜브 최종 존슨 파일을 열어 주세요. 원고와 사진이 포함될 수 있습니다.</p>
 <fieldset id="controls">
-<div id="direct" hidden>
+<div id="direct" hidden><details open><summary>내 브이튜브 원장</summary>
+<label>비공개 원장 연결<input id="indexFile" type="file" accept=".json"></label>
+<select id="sources" aria-label="원장 프로젝트"><option value="">연결한 원장이 없습니다</option></select>
+<button id="detach">원장 연결 해제</button><br><small>원고와 원본 식별자를 이 브라우저에 보관합니다. 음성·이미지는 원본 파일에 남습니다.</small></details>
 <label>새 영상 제목<input id="topic" maxlength="100" placeholder="주제만 입력해 바로 시작하세요"></label>
 <button id="create">새 존슨 만들기</button>
 <label>이 기기의 최종본<select id="library"><option value="">프로젝트 선택</option></select></label></div>
@@ -33,4 +36,4 @@
 <button id="brief">Gemini · NotebookLM 검토용 TXT 저장</button> <button id="listen">기기 음성 미리듣기</button> <button id="stop">중지</button>
 <div id="cuts"></div></div></section></fieldset>
 <output id="status" role="status"></output>
-<script src="./creator.js?v=3"></script></html>
+<script src="./creator.js?v=6"></script></html>
