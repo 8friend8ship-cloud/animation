@@ -262,8 +262,30 @@ async function main() {
       }
     }
     if (!state.availableLanguages.has("ko") || !state.availableLanguages.has("en")) throw Error("Two verified languages required");
+    const params = new URLSearchParams(location.search);
+    const hasLinkLanguage = params.has('primary') || params.has('secondary');
     loadDeepLink();
     setup();
+    // Existing caption approval and playback always override automatic preferences.
+    let userSelected = false;
+    let settings;
+    const remember = () => { userSelected = true; settings?.choose(primary); };
+    $('primaryLang').addEventListener('change', remember);
+    $('secondaryLang').addEventListener('change', remember);
+    import('./taedi-ui.mjs').then(ui => {
+      settings = ui;
+      if (userSelected) ui.choose(primary);
+      const apply = () => {
+        if (hasLinkLanguage || userSelected || playing || elapsedCs !== 0) return;
+        const next = ui.current();
+        if (!state.availableLanguages.has(next) || next === primary) return;
+        primary = next;
+        if (primary === secondary) secondary = next === 'ko' ? 'en' : 'ko';
+        refresh();
+      };
+      ui.listen(apply);
+      apply();
+    }).catch(() => {});
   } catch (err) {
     console.error(err);
     $("lyrics").textContent = "검증된 찬송가 데이터를 읽지 못했습니다.";
